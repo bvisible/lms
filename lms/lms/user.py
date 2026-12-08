@@ -11,15 +11,16 @@ from lms.lms.utils import get_country_code, get_lms_route
 
 
 def validate_username_duplicates(doc, method):
-	while not doc.username or doc.username_exists():
-		doc.username = append_number_if_name_exists(
-			doc.doctype, cleanup_page_name(doc.full_name), fieldname="username"
-		)
+	if not doc.username or doc.username_exists():
+		# //// Neoffice — upstream loops until the name is free and builds it from the full name alone: with no full name it
+		# //// stayed empty and the loop never ended (maintenance#3494). One pass, from the full name, else the address.
+		base = cleanup_page_name(doc.full_name or "") or cleanup_page_name((doc.email or doc.name).split("@")[0])
+		doc.username = append_number_if_name_exists(doc.doctype, base or "user", fieldname="username")
 	if " " in doc.username:
 		doc.username = doc.username.replace(" ", "")
 
 	if len(doc.username) < 4:
-		doc.username = doc.email.replace("@", "").replace(".", "")
+		doc.username = (doc.email or doc.name).replace("@", "").replace(".", "")  # //// Neoffice — a partial document may carry no email
 
 
 def add_lms_student_role(doc, method):
