@@ -514,6 +514,14 @@ def get_target_summary(doctype: str, docname: str) -> dict:
 	return {"seats_left": seats_left, "amount": flt(amount), "currency": currency}
 
 
+# //// Neoffice — upstream lists every enabled account. An application's own account (marked "service" by neoffice_theme)
+# //// is nobody to manage or to enrol: this list and get_members (api.py) leave it out (maintenance#4015).
+def hidden_accounts() -> list[str]:
+	if not frappe.db.has_column("User", "neo_external_account"):
+		return []
+	return frappe.get_all("User", filters={"neo_external_account": "service"}, pluck="name")
+
+
 def search_users(
 	doctype: str, docname: str, txt: str, include_enrolled: bool, page_length: int, names: list[str] | None
 ) -> list[dict]:
@@ -525,7 +533,8 @@ def search_users(
 		frappe.qb.from_(User)
 		.select(User.name, User.full_name, User.user_image)
 		.where(User.enabled == 1)
-		.where(User.name.notin(("Administrator", "Guest")))
+		# //// Neoffice — see hidden_accounts
+		.where(User.name.notin(("Administrator", "Guest", *hidden_accounts())))
 	)
 	if not {"Moderator", "System Manager"} & set(frappe.get_roles()):
 		query = query.where(User.user_type != "System User")

@@ -45,6 +45,8 @@ from lms.lms.bulk_enrollment import (
 	enroll_each,
 	get_paid_kind,
 	get_preview,
+	# //// Neoffice — see bulk_enrollment.hidden_accounts
+	hidden_accounts,
 	parse_members,
 	parse_payment_args,
 	require_enroll_target,
@@ -1721,7 +1723,8 @@ def get_members(start: int = 0, search: str = None, role: str = "All", limit_pag
 
 	filters = [
 		["enabled", "=", 1],
-		["name", "not in", ["Administrator", "Guest"]],
+		# //// Neoffice — see bulk_enrollment.hidden_accounts
+		["name", "not in", ["Administrator", "Guest", *hidden_accounts()]],
 	]
 	or_filters = {}
 
