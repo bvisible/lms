@@ -1,0 +1,1 @@
+export{t as default}from"./AnnouncementForm-thrL_Iel.js";
