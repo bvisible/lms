@@ -285,7 +285,9 @@ def _status_key(jeton: str) -> str:
     return "neoffice_vod_upload:{0}".format(jeton)
 
 
-@frappe.whitelist()
+# //// Neoffice — POST only, like upstream's state-changing methods (contract `post-only` in the fork manifest): it starts a
+# //// background upload and deletes the local file. The desk script calls it with `frappe.call`, which posts.
+@frappe.whitelist(methods=["POST"])
 def start_upload(file_url: str, folder: str = None, title: str = None) -> dict:
     """Envoyer chez Infomaniak un fichier déjà déposé sur le site.
 

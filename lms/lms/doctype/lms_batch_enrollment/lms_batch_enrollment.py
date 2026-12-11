@@ -142,7 +142,8 @@ class LMSBatchEnrollment(Document):
 				enrollment.save(ignore_permissions=True)
 
 
-@frappe.whitelist()
+# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
+@frappe.whitelist(methods=["POST"])
 def send_confirmation_email(doc: Document | str):
 	if isinstance(doc, str):
 		name = frappe.parse_json(doc).get("name")

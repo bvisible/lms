@@ -10,12 +10,19 @@ inside an opening tag). The checker (`bvisible/neoffice-ci` → `scripts/fork_ma
 reads this file and treats a not-commentable path named here as marked.
 
 ```bash
-python3 fork_markers.py check --base 8db37c3fb9baa094315a5fa343b6aff5e7b7b56b --head HEAD
+python3 fork_markers.py check --base a96387e0a80a29c666a1228d2d2bfa79ad57d5a9 --head HEAD
 ```
 
 ## lms
 
 ### The true base (do not trust the branch name)
+
+> **2026-12-11 — the base moved to the upstream tag `v15.0.1`** (`a96387e0a80a29c666a1228d2d2bfa79ad57d5a9`, "chore(release):
+> Bumped to Version 15.0.1"), merged on top of `v15.0.0`: 3 upstream commits (the payments release number read by framework
+> version, and the version bump), no conflict. The checker is run with `--base a96387e0`. Measure the next merge with
+> `git merge-tree --write-tree origin/version-15 upstream/version-15`. The `version-15-hotfix` branch (161 commits, none released
+> yet) is NOT merged: three of its security fixes are ported by hand, under contract (next section); the rest arrives with
+> the release that carries it.
 
 > **2026-11-13 — the fork follows upstream's `version-15` line.** `frappe/lms` now maintains a
 > `version-15` branch (tags `v15.x`, first `v15.0.0`), the line for frappe v15:
@@ -87,6 +94,32 @@ commit since BASE is ours.*
   hunks to 5** — and those 5 are the build artifacts and the one unreachable hunk listed above,
   each documented here. Marker lines went from **23 in 6 files to 241 in 31 files** (counted
   outside `lms/public/frontend/`, `.github/` and this manifest).
+
+### Fork contracts (`scripts/fork_contracts.py` of `bvisible/neoffice-ci`)
+
+The fixes below are ports from upstream `version-15-hotfix`, which had not released them at v15.0.1 (2026-12-11), and the
+POST-only rule of our own endpoints. If a row turns red, upstream put the old code back (or moved it): read the merge, keep the fix.
+
+| Contract | Rule | Pattern | Why |
+| --- | --- | --- | --- |
+| `lms/lms/utils.py` | present | `doc\.reply = sanitize_rich_text\(doc\.reply\)` | 2026-12-11: a discussion reply is cleaned before it is stored and mailed (it was kept as typed, and the e-mail renders it as HTML) |
+| `lms/lms/doctype/course_lesson/course_lesson.py` | present | `def _authoring_courses\(doc\)` | 2026-12-11: only the authors of a lesson's course create, write or delete it; any Course Creator wrote any lesson |
+| `lms/lms/api.py` | present | `@frappe\.whitelist\(methods=\["POST"\]\)` | 2026-12-11: the methods that change state accept POST only (a GET is not checked for a CSRF token and only the database is rolled back) |
+| `lms/lms/neoffice_commerce.py` | present | `@frappe\.whitelist\(allow_guest=True, methods=\["POST"\]\)` | 2026-12-11: `add_offer_to_cart` puts a line in a visitor's cart: POST only (the shop page posts it) |
+| `lms/lms/neoffice_video.py` | present | `@frappe\.whitelist\(methods=\["POST"\]\)` | 2026-12-11: `start_upload` starts a background upload and deletes the local file: POST only (the desk script posts it) |
+| `lms/tests/security/test_mutating_endpoints_post_only.py` | present | `def test_get_is_refused_for_every_mutating_endpoint` | 2026-12-11: upstream's test of the rule above, with our readers and our link-opened endpoints (`enter`, `open_instance`) in its lists; a new whitelisted method of ours is POST-only or listed there |
+
+### Merge record — upstream `version-15` v15.0.1, 2026-12-11
+
+**BASE is now the upstream tag `v15.0.1`** (`a96387e0a80a29c666a1228d2d2bfa79ad57d5a9`), merged on top of `v15.0.0`: 3 commits, no conflict.
+
+| | |
+|---|---|
+| **Absorbed upstream** | the payments release read by framework version (`9ee8cfa34`) and the version bump. |
+| **Ported by hand from `version-15-hotfix`** | `096b5ed68` (discussion replies and topic titles cleaned), `2f40a77ed` (lesson authoring scoped to the course's authors), `4075b73bc` (state-changing methods accept POST only) with its test, minus the three develop-only names `f531660a6` drops from the test's lists. Each applied without conflict on our tree; the changes sit under contract above. |
+| **Ours added to the POST-only rule** | `add_offer_to_cart` and `start_upload` become POST-only; our nine readers (`get_course_categories`, `get_shop_route`, `get_instance_base`, `get_playback_url` and the five video-library calls) and two endpoints opened as a link (`enter`: signed one-time token; `open_instance`: the fiduciary's own session) are named in the upstream test's lists. Callers outside this repository post already (`leave`, `team_progress`, the course drafts of the assistant, the shop page). |
+| **Not taken** | the other 158 commits of `version-15-hotfix` (payments, batch and evaluation locking, translations, PWA icon...): they come with the next upstream release. |
+| **Migration** | none (no DocType, no patch): a restart is enough. |
 
 ### Not-commentable divergences (JSON, binaries) — the checker reads these paths from here
 

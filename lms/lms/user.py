@@ -33,7 +33,9 @@ def get_signup_limit() -> int:
 	return cint(frappe.db.get_single_value("Website Settings", "max_signups_per_minute")) or 500
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=lambda: get_signup_limit(), seconds=60)
 def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 	"""Answers the same for every address: an account's existence, and whether it

@@ -223,7 +223,8 @@ def schedule_evals():
 			setup_calendar_event(evaluation.name)
 
 
-@frappe.whitelist()
+# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
+@frappe.whitelist(methods=["POST"])
 def setup_calendar_event(eval_name: str):
 	evaluation = frappe.db.get_value(
 		"LMS Certificate Request",

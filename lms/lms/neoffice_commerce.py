@@ -1437,7 +1437,9 @@ def _panier_du_visiteur():
     return frappe.get_doc("Quotation", nom) if nom else None
 
 
-@frappe.whitelist(allow_guest=True)
+# //// Neoffice — POST only, like upstream's state-changing methods (contract `post-only` in the fork manifest): it puts a
+# //// line in a visitor's cart, and a GET is not CSRF-checked. The shop page calls it with `frappe.call`, which posts.
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def add_offer_to_cart(item_code: str, offer: str):
     """Mettre au panier la durée choisie sur la fiche boutique.
 

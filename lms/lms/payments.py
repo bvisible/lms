@@ -46,7 +46,8 @@ def validate_payment_gateway(payment_gateway):
 		)
 
 
-@frappe.whitelist()
+# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
+@frappe.whitelist(methods=["POST"])
 def get_payment_link(
 	doctype: str,
 	docname: str,
