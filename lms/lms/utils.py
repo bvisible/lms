@@ -3723,6 +3723,12 @@ def get_program_details(program_name: str) -> dict:
 		],
 		as_dict=1,
 	)
+	# //// Neoffice — port of upstream frappe/lms b9aa0c49 (develop, not in a v15 release yet): the
+	# //// page asks here whether the viewer is a member. It used to filter the member rows by
+	# //// `member` through the generic API, a field only the program's staff read (permlevel 1),
+	# //// and frappe v15.130 refuses such a filter (frappe#46659): a learner of a program was
+	# //// sent back to the list. Under contract in NEOFFICE_FORK_MARKERS.md.
+	program.is_member = bool(is_member)
 	program_courses = frappe.get_all(
 		"LMS Program Course", {"parent": program_name}, ["course"], order_by="idx"
 	)

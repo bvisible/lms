@@ -108,6 +108,8 @@ POST-only rule of our own endpoints. If a row turns red, upstream put the old co
 | `lms/lms/neoffice_commerce.py` | present | `@frappe\.whitelist\(allow_guest=True, methods=\["POST"\]\)` | 2026-12-11: `add_offer_to_cart` puts a line in a visitor's cart: POST only (the shop page posts it) |
 | `lms/lms/neoffice_video.py` | present | `@frappe\.whitelist\(methods=\["POST"\]\)` | 2026-12-11: `start_upload` starts a background upload and deletes the local file: POST only (the desk script posts it) |
 | `lms/tests/security/test_mutating_endpoints_post_only.py` | present | `def test_get_is_refused_for_every_mutating_endpoint` | 2026-12-11: upstream's test of the rule above, with our readers and our link-opened endpoints (`enter`, `open_instance`) in its lists; a new whitelisted method of ours is POST-only or listed there |
+| `lms/lms/utils.py` | present | `program\.is_member = bool\(is_member\)` | 2026-12-13: `get_program_details` tells the viewer whether they are a member (port of upstream `b9aa0c49`, on `develop` only); the page can no longer filter the member rows by `member`, a field of permission level 1 that frappe v15.130 refuses to filter for a learner |
+| `frontend/src/pages/Programs/ProgramDetail.vue` | absent | `frappe\.client\.get_value` | 2026-12-13: the program page reads `is_member` from `get_program_details`; the generic API call on the member rows is refused for a learner (frappe v15.130) |
 
 ### Merge record — upstream `version-15` v15.0.1, 2026-12-11
 

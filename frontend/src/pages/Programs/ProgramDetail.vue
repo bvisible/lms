@@ -5,8 +5,9 @@
 			<span class="flex items-center gap-x-2">
 				{{ program.data?.name }}
 
+				<!-- //// Neoffice — port of upstream b9aa0c49: members only (is_member), see the script -->
 				<Badge
-					v-if="program.data"
+					v-if="program.data?.is_member"
 					:theme="program.data.progress < 100 ? 'amber' : 'green'"
 				>
 					{{ program.data.progress }}% {{ __('completed') }}
@@ -26,7 +27,8 @@
 			</span>
 		</template>
 
-		<div v-if="program.data" class="px-5 pb-10">
+		<!-- //// Neoffice — port of upstream b9aa0c49: members only (is_member), see the script -->
+		<div v-if="program.data?.is_member" class="px-5 pb-10">
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-5">
 				<div
 					v-for="course in program.data.courses"
@@ -64,10 +66,12 @@
 	</PageBody>
 </template>
 <script setup lang="ts">
-import { computed, inject, onMounted } from 'vue'
+//// Neoffice — port of upstream b9aa0c49: no generic API call, no injected user (see the resource below)
+import { computed } from 'vue'
 import PageHeader from '@/components/Layouts/PageHeader.vue'
 import PageBody from '@/components/Layouts/PageBody.vue'
-import { Badge, call, createResource, Tooltip, usePageMeta } from 'frappe-ui'
+//// Neoffice — port of upstream b9aa0c49: `call` is no longer needed (see the resource below)
+import { Badge, createResource, Tooltip, usePageMeta } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 
 import { useRouter } from 'vue-router'
@@ -75,38 +79,28 @@ import CourseCard from '@/components/CourseCard.vue'
 
 const { brand } = sessionStore()
 const router = useRouter()
-const user = inject<any>('$user')
+//// Neoffice — port of upstream b9aa0c49: no injected $user, the server says whether the viewer is a member
 
 const props = defineProps<{
 	programName: string
 }>()
 
-onMounted(() => {
-	checkIfEnrolled()
-})
-
-const checkIfEnrolled = () => {
-	call('frappe.client.get_value', {
-		doctype: 'LMS Program Member',
-		filters: {
-			member: user.data.name,
-			parent: props.programName,
-		},
-		parent: 'LMS Program',
-		fieldname: 'name',
-	}).then((data: { name: string }) => {
-		if (data.name) {
-			program.reload()
-		} else {
-			router.push({ name: 'Programs' })
-		}
-	})
-}
-
+// //// Neoffice — port of upstream frappe/lms b9aa0c49 (develop): members only, and
+// //// get_program_details says whether the viewer is one. The page used to ask the generic API
+// //// for the viewer's member row, filtering on `member`, a field only the program's staff read;
+// //// frappe v15.130 refuses that filter (frappe#46659) and a learner could not open the program.
 const program = createResource({
 	url: 'lms.lms.utils.get_program_details',
 	params: {
 		program_name: props.programName,
+	},
+	//// Neoffice — port of upstream b9aa0c49: the check and the data come from one call
+	auto: true,
+	onSuccess(data: { is_member?: boolean }) {
+		if (!data.is_member) router.push({ name: 'Programs' })
+	},
+	onError() {
+		router.push({ name: 'Programs' })
 	},
 })
 
