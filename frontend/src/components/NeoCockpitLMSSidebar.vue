@@ -15,7 +15,6 @@
 		:context-nav="contextNav"
 		:navigate="navigate"
 		:on-search="openSearch"
-		search-kbd="⌘K"
 		@failed="failed = true"
 	/>
 	<CommandPalette v-if="!failed" v-model="settingsStore.isCommandPaletteOpen" />
@@ -166,7 +165,13 @@ const contextNav = computed(() => {
 	return sections
 })
 
+//// Neoffice — the shell's search field is the desk's answering bar (20.12.2026, « one bar »): the cockpit bundle opens it
+//// (`openSearchBar`, which asks nora for it), and LMS's own palette answers when it does not open (a learner has no bar, a
+//// failed load) or when the bundle is older. The field no longer says ⌘K: ⌘K is still LMS's palette, ⌘G is the field's key.
 function openSearch() {
-	settingsStore.isCommandPaletteOpen = true
+	const palette = () => { settingsStore.isCommandPaletteOpen = true }
+	const openBar = window.NeoCockpit?.openSearchBar
+	if (!openBar) return palette()
+	openBar().then((opened) => { if (!opened) palette() }, palette)
 }
 </script>
