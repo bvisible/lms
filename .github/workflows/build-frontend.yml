@@ -13,7 +13,7 @@ on:
     # prefixes and the artifacts come back committed, ready to pull and test.
     #   merge-upstream-*  upstream merges, which always need a real-instance pass
     #   build/*           anything else you want built without touching version-15
-    branches: [version-15, 'merge-upstream-*', 'build/**']
+    branches: [version-16]
     paths:
       - 'frontend/**'
       - '!**/node_modules/**'
@@ -35,26 +35,23 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      # //// Neoffice — the SPA depends on `@framework/ui`, linked to ../../frappe/ui from
-      # //// frontend/ (upstream 2.62+). The repository therefore has to sit at apps/lms with
-      # //// frappe's `ui` directory beside it at apps/frappe/ui, as upstream's own build
-      # //// (build-and-commit-assets.yml) lays it out. Upstream's version-15 line tests against frappe
-      # //// `version-16`'s `ui`; this build pins the commit the committed assets were last built and
-      # //// tested with, so a rebuild of the same sources gives the same assets: since 2026-11-13,
-      # //// frappe v16.55.2 (`3d1284c5`), the `version-16` commit lms v15.0.0 was released against.
-      # //// Move the pin only with a build checked on osiris.
       - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           ref: ${{ github.ref }}
           path: apps/lms
 
+      # //// Neoffice — version-16: the interface is built against the frappe it runs on, OUR version-16, beside this checkout as in a
+      # //// bench: its `ui` package, and the two files of frappe that package reads (countries, flags).
       - uses: actions/checkout@v4
         with:
-          repository: frappe/frappe
-          ref: 3d1284c5fdb52207a516a49bbf2fd186cb43b3ab
+          repository: bvisible/frappe
+          ref: version-16
           path: apps/frappe
-          sparse-checkout: ui
+          sparse-checkout: |
+            ui
+            frappe/geo
+            frappe/public/js/frappe/utils
 
       - uses: actions/setup-node@v4
         with:
