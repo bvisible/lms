@@ -1,5 +1,7 @@
 """API methods for the LMS."""
 
+import hashlib
+import io
 import json
 import os
 import re
@@ -7,7 +9,9 @@ import shutil
 import stat
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter, defaultdict
 from datetime import timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.dom.minidom import parseString
 
 import frappe
@@ -17,8 +21,9 @@ from frappe.integrations.frappe_providers.frappecloud_billing import (
 	current_site_info,
 	is_fc_site,
 )
+from frappe.query_builder.functions import Cast_
 from frappe.rate_limiter import rate_limit
-from frappe.translate import get_all_translations
+from frappe.translate import get_all_translations, get_user_lang
 from frappe.utils import (
 	add_days,
 	cint,
@@ -54,22 +59,24 @@ from lms.lms.bulk_enrollment import (
 	resolve_payment,
 	search_users,
 )
+from lms.lms.code_runner import code_to_store, run_test_cases
 from lms.lms.course_import_export import (
 	export_course_zip,
 	get_uploaded_zip_path,
 	import_course_zip,
 	validate_archive,
 )
-from lms.lms.doctype.course_lesson.course_lesson import (
-	cleanup_lesson_backreferences,
-	save_progress,
-)
+from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.permissions import is_site_administrator
+from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
+from lms.lms.telemetry import demo_batch
+from lms.lms.uploads import get_upload_content
 from lms.lms.utils import (
 	LMS_ROLES,
+	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,
 	can_modify_batch,
@@ -96,6 +103,14 @@ from lms.lms.utils import (
 )
 
 
+@frappe.whitelist(methods=["POST"])
+def hide_profile_nudge():
+	"""Stop showing the "Complete your profile" card to the caller."""
+	if frappe.session.user == "Guest":
+		return
+	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
+
+
 @frappe.whitelist()
 def get_user_info():
 	if frappe.session.user == "Guest":
@@ -104,22 +119,46 @@ def get_user_info():
 	user = frappe.db.get_value(
 		"User",
 		frappe.session.user,
-		["name", "email", "enabled", "user_image", "full_name", "user_type", "username", "bio", "headline"],
+		[
+			"name",
+			"email",
+			"enabled",
+			"user_image",
+			"full_name",
+			"user_type",
+			"username",
+			"bio",
+			"headline",
+			"last_login",
+		],
 		as_dict=1,
 	)
 	user["roles"] = frappe.get_roles(user.name)
+	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_instructor = "Course Creator" in user.roles
 	user.is_moderator = "Moderator" in user.roles
 	user.is_evaluator = "Batch Evaluator" in user.roles
 	user.is_student = not user.is_instructor and not user.is_moderator and not user.is_evaluator
 	user.is_fc_site = is_fc_site()
 	user.is_system_manager = "System Manager" in user.roles
+	# Someone signed in without an LMS role is treated as a guest.
+	user.has_lms_role = has_lms_role() or user.is_system_manager
 	user.sitename = frappe.local.site
 	user.developer_mode = frappe.conf.developer_mode
 	if user.is_fc_site and user.is_system_manager:
 		user.site_info = current_site_info()
+	user.cloud_settings = get_cloud_settings_context()
 	user.permissions = _doctype_permissions()
 	return user
+
+
+def get_cloud_settings_context() -> dict:
+	try:
+		from frappe.integrations.frappe_providers.cloud_settings import get_boot_context
+	except ImportError:
+		# Frappe without Cloud Settings is older than any Frappe Cloud v2 site.
+		return {"enabled": False}
+	return get_boot_context()
 
 
 PERMISSION_DOCTYPES = (
@@ -131,6 +170,10 @@ PERMISSION_DOCTYPES = (
 	"LMS Assignment",
 	"LMS Program",
 	"Job Opportunity",
+	"LMS Course Review",
+	"LMS Lesson Note",
+	"Discussion Topic",
+	"Discussion Reply",
 )
 
 
@@ -192,13 +235,11 @@ def _doctype_permissions():
 	return out
 
 
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
 @frappe.whitelist(allow_guest=True)
 def get_translations():
-	if frappe.session.user != "Guest":
-		language = frappe.db.get_value("User", frappe.session.user, "language")
-	else:
-		language = frappe.db.get_single_value("System Settings", "language")
-	return get_all_translations(language)
+	# The user's language, else the system's, as Desk resolves it.
+	return get_all_translations(get_user_lang())
 
 
 @frappe.whitelist()
@@ -301,9 +342,10 @@ def verify_billing_access(doctype, name, billing_type):
 			access = False
 			message = _("You are already enrolled for this batch.")
 
-		seat_count = frappe.get_cached_value("LMS Batch", name, "seat_count")
+		seat_count = cint(frappe.get_cached_value("LMS Batch", name, "seat_count"))
 		number_of_students = frappe.db.count("LMS Batch Enrollment", {"batch": name})
-		if seat_count <= number_of_students:
+		# No seat count means no limit.
+		if seat_count and seat_count <= number_of_students:
 			access = False
 			message = _("Batch is sold out.")
 
@@ -418,9 +460,9 @@ def get_application_users(applications: list | str) -> list:
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def send_job_application_email(application: str, subject: str, message: str):
-	"""Email an applicant, as the job's poster or a Moderator. The address is looked
-	up here so the poster never holds it, and the mail goes to nobody else."""
-	from frappe.core.doctype.communication.email import make
+	"""Email an applicant, as the job's poster, with whom the application is shared. The
+	address is looked up here so the poster never holds it, and the mail goes to nobody else."""
+	from frappe.core.doctype.communication.email import _make
 
 	for value in (application, subject, message):
 		if not isinstance(value, str):
@@ -429,7 +471,8 @@ def send_job_application_email(application: str, subject: str, message: str):
 	row = frappe.db.get_value("LMS Job Application", application, ["job", "user"], as_dict=True)
 	if not row or not posted_job(row.job):
 		frappe.throw(_("Only the job's poster can email an applicant."), frappe.PermissionError)
-	return make(
+	frappe.has_permission("LMS Job Application", "email", doc=application, throw=True)
+	return _make(
 		doctype="LMS Job Application",
 		name=application,
 		recipients=row.user,
@@ -437,6 +480,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 		content=message,
 		send_email=1,
 		now=True,
+		add_signature=False,
 	)
 
 
@@ -575,6 +619,7 @@ def get_file_info(file_url):
 	return file_info
 
 
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns the site name and logos every public page already shows
 @frappe.whitelist(allow_guest=True)
 def get_branding():
 	"""Get branding details."""
@@ -586,7 +631,8 @@ def get_branding():
 	for field in fields:
 		value = frappe.get_cached_value("Website Settings", None, field)
 		if field in image_fields and value:
-			file_info = get_file_info(value)
+			# A logo kept as an asset path has no File row; send its URL so it is not lost.
+			file_info = get_file_info(value) or {"file_name": value.rsplit("/", 1)[-1], "file_url": value}
 			settings.update({field: json.loads(json.dumps(file_info))})
 		else:
 			settings.update({field: value})
@@ -687,9 +733,7 @@ def google_still_authorizes(calendar: str) -> bool:
 	Asking Google for an access token is the only way to tell, so the answer is
 	cached rather than asked on every page load."""
 	key = f"{GOOGLE_TOKEN_CHECK_CACHE}:{calendar}"
-	# expires=True: a key written with an expiry is not kept in the request's local cache,
-	# where frappe v15 would go on returning the miss read before it was set.
-	cached = frappe.cache.get_value(key, expires=True)
+	cached = frappe.cache.get_value(key)
 	if cached is not None:
 		return bool(cached)
 
@@ -783,7 +827,7 @@ def rename_own_calendar(current: str, value) -> None:
 	signing_in = bool(pending) and pending["calendar"] == current
 	# The token check is cached by name too; without it the next load asks Google.
 	token_key = f"{GOOGLE_TOKEN_CHECK_CACHE}:{current}"
-	token_ok = frappe.cache.get_value(token_key, expires=True)
+	token_ok = frappe.cache.get_value(token_key)
 	token_ttl = frappe.cache.ttl(frappe.cache.make_key(token_key))
 
 	from frappe.model.rename_doc import rename_doc
@@ -824,7 +868,7 @@ EVALUATOR_CALENDAR_CACHE = "lms_evaluator_calendar_authorization"
 
 
 def get_pending_sign_in(user: str) -> dict | None:
-	pending = frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}", expires=True)
+	pending = frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	# A sign-in started before `state` existed was stored as the calendar name
 	# alone; it can't be checked, so it is treated as none.
 	return pending if isinstance(pending, dict) else None
@@ -858,7 +902,14 @@ def authorize_evaluator_calendar():
 
 	client_id = frappe.get_cached_doc("Google Settings").client_id
 	auth = get_authentication_url(client_id=client_id, redirect_uri=google_callback_uri())
-	auth["url"] += f"&state={state}"
+	parts = urlsplit(auth["url"])
+	params = dict(parse_qsl(parts.query, keep_blank_values=True))
+	# Ask Google for the account chooser as well as consent: without select_account,
+	# multi-account browsers silently pick the default account (authuser=0), which
+	# fails on domain-restricted Workspace apps and prevents switching after Disconnect.
+	params["prompt"] = "select_account consent"
+	params["state"] = state
+	auth["url"] = urlunsplit(parts._replace(query=urlencode(params)))
 	return auth
 
 
@@ -892,7 +943,9 @@ def google_calendar_callback(code: str | None = None, state: str | None = None):
 		# permission, so it must never run for them.
 		if frappe.get_cached_value("User", user, "user_type") != "System User":
 			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
-		return frappe_google_calendar.google_callback(code)
+		# frappe.call drops `state` on Frappe versions whose callback doesn't take it.
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - frappe.call gets Frappe's own callback function, never a name from the request
+		return frappe.call(frappe_google_calendar.google_callback, code=code, state=state)
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	calendar = frappe.get_doc("Google Calendar", pending["calendar"])
@@ -1320,7 +1373,13 @@ def get_certification_query(filters: dict = None):
 					Certificate.course_title.like(f"%{value}%") | Certificate.batch_title.like(f"%{value}%")
 				)
 			if field == "member_name":
-				query = query.where(Certificate.member_name.like(value[1]))
+				# The SPA sends ["like", "%text%"]; anything else is matched as a substring
+				# rather than indexed into.
+				if isinstance(value, list | tuple) and len(value) > 1 and isinstance(value[1], str):
+					pattern = value[1]
+				else:
+					pattern = f"%{cstr(value)}%"
+				query = query.where(Certificate.member_name.like(pattern))
 			if field == "open_to_work":
 				query = query.where(User.open_to == "Work")
 			if field == "hiring":
@@ -1423,57 +1482,98 @@ def search_currencies(
 	)
 
 
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (a guest on a site with allow_guest_access off gets a bare []). Flagged only because semgrep ci re-scans the whole function when its body changes.
 @frappe.whitelist(allow_guest=True)
 def get_sidebar_settings():
 	lms_settings = frappe.get_single("LMS Settings")
 	if frappe.session.user == "Guest" and not lms_settings.allow_guest_access:
 		return []
 
+	rows = get_sidebar_rows(lms_settings)
 	sidebar_items = frappe._dict()
-	items = [
-		"courses",
-		"batches",
-		"certifications",
-		"jobs",
-		"statistics",
-		"notifications",
-		"programming_exercises",
-	]
-	for item in items:
-		sidebar_items[item] = lms_settings.get(item)
 
-	if len(lms_settings.sidebar_items):
-		web_pages = frappe.get_all(
-			"LMS Sidebar Item",
-			{"parenttype": "LMS Settings", "parentfield": "sidebar_items"},
-			["web_page", "route", "title as label", "icon", "name"],
+	# The seven legacy keys, derived from the rows that replaced them. Emitted
+	# for anything not updated in this change; the rows are the contract.
+	# Seeded from the Check fields first so a site whose patch has not run yet
+	# still gets an answer rather than seven missing keys.
+	for field in LEGACY_VISIBILITY_FIELDS:
+		sidebar_items[field] = cint(lms_settings.get(field))
+	for row in rows:
+		if row["name1"] in LEGACY_VISIBILITY_FIELDS:
+			sidebar_items[row["name1"]] = 0 if row["hidden"] else 1
+
+	sidebar_items.sidebar_rows = rows
+	sidebar_items.web_pages = [
+		frappe._dict(
+			web_page=row["web_page"],
+			route=row["to"],
+			label=row["label"],
+			icon=row["icon"],
+			name=row["name"],
+			to=row["to"],
 		)
-		for page in web_pages:
-			page.to = page.route
-
-		sidebar_items.web_pages = web_pages
+		for row in rows
+		if row["item_type"] == "Web Page" and not row["hidden"]
+	]
 
 	return sidebar_items
 
 
 # //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
 @frappe.whitelist(methods=["POST"])
-def update_sidebar_item(webpage: str, icon: str):
-	frappe.only_for("Moderator")
-	filters = {
-		"web_page": webpage,
-		"parenttype": "LMS Settings",
-		"parentfield": "sidebar_items",
-		"parent": "LMS Settings",
-	}
+def update_sidebar_item(webpage: str, icon: str | None = None):
+	"""Add a published Web Page to the sidebar, or re-icon one already there.
 
-	if frappe.db.exists("LMS Sidebar Item", filters):
-		frappe.db.set_value("LMS Sidebar Item", filters, "icon", icon)
+	The only writer the "New" dialog has. It appends to LMS Settings and saves
+	the parent, so validate_sidebar_items assigns the row its id and idx and the
+	target checks run — the sidebar then folds the new row into "More" like any
+	other web page.
+	"""
+	frappe.only_for("Moderator")
+
+	if not frappe.db.exists("Web Page", {"name": webpage, "published": 1}):
+		frappe.throw(_("{0} is not a published web page.").format(frappe.bold(webpage)))
+
+	settings = frappe.get_single("LMS Settings")
+	existing = next(
+		(row for row in settings.sidebar_items if row.item_type == "Web Page" and row.web_page == webpage),
+		None,
+	)
+	if existing:
+		existing.icon = icon
 	else:
-		doc = frappe.new_doc("LMS Sidebar Item")
-		doc.update(filters)
-		doc.icon = icon
-		doc.insert()
+		settings.append("sidebar_items", {"item_type": "Web Page", "web_page": webpage, "icon": icon})
+
+	settings.save()
+	return get_sidebar_settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sidebar_items(rows: list):
+	"""Replace the sidebar table, and nothing else on LMS Settings.
+
+	The settings page edits one cached LMS Settings document shared by every
+	panel, and a document save sends every field that is dirty on it, so saving
+	the sidebar from there also commits whatever another panel left unsaved.
+	"""
+	frappe.only_for("Moderator")
+
+	if isinstance(rows, str):
+		rows = frappe.parse_json(rows)
+	if not isinstance(rows, list):
+		frappe.throw(_("Sidebar rows must be a list."))
+
+	settings = frappe.get_single("LMS Settings")
+	settings.set("sidebar_items", [])
+	for index, row in enumerate(rows):
+		if not isinstance(row, dict):
+			frappe.throw(_("Each sidebar row must be an object."))
+		item = {field: row.get(field) for field in ROW_FIELDS}
+		item["idx"] = index + 1
+		settings.append("sidebar_items", item)
+
+	settings.save()
+	return get_sidebar_settings()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1507,20 +1607,7 @@ def delete_lesson(lesson: str, chapter: str):
 	lessons.remove(lesson)
 	frappe.db.delete("Lesson Reference", {"parent": chapter, "lesson": lesson})
 	update_index(lessons, chapter)
-
-	frappe.db.delete("LMS Course Progress", {"lesson": lesson})
-	frappe.db.delete("LMS Video Watch Duration", {"lesson": lesson})
-
-	# Discussion topics link to the lesson, so remove them (and their replies) first, else delete_doc raises LinkExistsError.
-	topics = frappe.get_all(
-		"Discussion Topic",
-		{"reference_doctype": "Course Lesson", "reference_docname": lesson},
-		pluck="name",
-	)
-	for topic in topics:
-		frappe.db.delete("Discussion Reply", {"topic": topic})
-		frappe.db.delete("Discussion Topic", topic)
-
+	# Its discussions, progress and watch time go in CourseLesson.on_trash.
 	frappe.delete_doc("Course Lesson", lesson)
 
 
@@ -1786,7 +1873,7 @@ def save_evaluation_details(
 	frappe.only_for(["Batch Evaluator", "Moderator"])
 	user = frappe.session.user
 	if has_moderator_role():
-		evaluator = get_evaluator(course, batch_name) or user
+		evaluator = get_evaluator(course, batch_name)
 	elif can_evaluate(user, member, course, batch_name):
 		evaluator = user
 	else:
@@ -1804,6 +1891,12 @@ def save_evaluation_details(
 		"name",
 		for_update=True,
 	)
+	if not evaluator:
+		# A Moderator correcting a row on a course with no assigned evaluator keeps
+		# its grader, who would otherwise lose the row.
+		evaluator = (
+			evaluation and frappe.db.get_value("LMS Certificate Evaluation", evaluation, "evaluator")
+		) or user
 
 	details = {
 		"date": date_value,
@@ -1813,18 +1906,22 @@ def save_evaluation_details(
 		"rating": rating / 5,
 		"summary": summary,
 		"batch_name": batch_name,
+		# Whoever grades now owns the row: a reassigned evaluator regrades their
+		# predecessor's evaluation, and the write check reads this field.
+		"evaluator": evaluator,
 	}
 
 	if evaluation:
-		frappe.db.set_value("LMS Certificate Evaluation", evaluation, details)
-		return evaluation
+		doc = frappe.get_doc("LMS Certificate Evaluation", evaluation, for_update=True)
+		doc.update(details)
+		doc.save()
+		return doc.name
 	else:
 		doc = frappe.new_doc("LMS Certificate Evaluation")
 		details.update(
 			{
 				"member": member,
 				"course": course,
-				"evaluator": evaluator,
 			}
 		)
 		doc.update(details)
@@ -1872,8 +1969,10 @@ def save_certificate_details(
 	}
 
 	if certificate:
-		frappe.db.set_value("LMS Certificate", certificate, details)
-		return certificate
+		doc = frappe.get_doc("LMS Certificate", certificate, for_update=True)
+		doc.update(details)
+		doc.save()
+		return doc.name
 	else:
 		doc = frappe.new_doc("LMS Certificate")
 		details.update(
@@ -2002,6 +2101,8 @@ def get_announcements(batch: str):
 			"communication_type": "Communication",
 			"communication_medium": "Email",
 			"sent_or_received": "Sent",
+			# Staff mail one colleague from the batch too; only a broadcast is an announcement.
+			"lms_batch_announcement": 1,
 		},
 		fields=[
 			"subject",
@@ -2035,25 +2136,44 @@ def get_batch_members(batch: str) -> list[str]:
 def send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
 	"""BCC every student of the batch. Their addresses are looked up here, so the
 	author never holds them."""
-	from frappe.core.doctype.communication.email import make
-
 	for value in (batch, subject, content, reply_to):
 		if not isinstance(value, str):
 			frappe.throw(_("Batch, subject, content and reply-to must be strings."))
 
 	frappe.has_permission("LMS Batch", "email", doc=batch, throw=True)
-	students = get_batch_members(batch)
-	if not students:
+	if not get_batch_members(batch):
 		frappe.throw(_("No students in this batch"))
 
-	return make(
+	# Queued: saving the Communication for a large batch outlasts the proxy timeout.
+	digest = hashlib.sha256(f"{subject}\n{content}".encode()).hexdigest()[:16]
+	frappe.enqueue(
+		_send_batch_announcement,
+		queue="long",
+		job_id=f"lms-batch-announcement-{batch}-{digest}",
+		deduplicate=True,
+		now=frappe.in_test,
+		batch=batch,
+		subject=subject,
+		content=content,
+		reply_to=reply_to,
+	)
+
+
+def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
+	from frappe.core.doctype.communication.email import _make
+
+	communication = _make(
 		doctype="LMS Batch",
 		name=batch,
 		recipients=reply_to,
-		bcc=", ".join(students),
+		bcc=", ".join(get_batch_members(batch)),
 		subject=subject,
 		content=content,
 		send_email=1,
+		add_signature=False,
+	)
+	frappe.db.set_value(
+		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
 	)
 
 
@@ -2093,80 +2213,32 @@ def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | No
 
 @frappe.whitelist(methods=["POST"])
 def delete_course(course: str):
+	_validate_name_type(course, _("Course"))
 	if not can_modify_course(course):
 		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
-
-	frappe.db.delete("LMS Enrollment", {"course": course})
-	frappe.db.delete("LMS Course Progress", {"course": course})
-	frappe.db.delete("LMS Video Watch Duration", {"course": course})
-	frappe.db.delete("LMS Certificate", {"course": course})
-	frappe.db.delete("LMS Certificate Request", {"course": course})
-	frappe.db.delete("LMS Certificate Evaluation", {"course": course})
-	frappe.db.delete("LMS Course Interest", {"course": course})
-	frappe.db.delete("LMS Course Mentor Mapping", {"course": course})
-	frappe.db.delete("Batch Course", {"course": course})
-	frappe.db.delete("LMS Course Review", {"course": course})
-	# This course may appear in another parent's child table (another course's related
-	# list, a program's course list); remove those rows so the delete isn't blocked.
-	frappe.db.delete("Related Courses", {"course": course})
-	frappe.db.delete("LMS Program Course", {"course": course})
-	# Preserve authored assessments and graded work. Unlink from the course/lesson rather than delete.
-	frappe.db.set_value("LMS Quiz", {"course": course}, {"course": None, "lesson": None})
-	frappe.db.set_value("LMS Quiz Submission", {"course": course}, "course", None)
-	frappe.db.set_value("LMS Assignment Submission", {"course": course}, {"course": None, "lesson": None})
-	frappe.db.set_value("LMS Assignment", {"course": course}, "course", None)
-
-	chapters = frappe.get_all("Course Chapter", {"course": course}, pluck="name")
-	frappe.db.delete("Chapter Reference", {"parent": course})
-
-	for chapter in chapters:
-		lessons = frappe.get_all("Course Lesson", {"chapter": chapter}, pluck="name")
-
-		frappe.db.delete("Lesson Reference", {"parent": chapter})
-
-		for lesson in lessons:
-			topics = frappe.get_all(
-				"Discussion Topic",
-				{"reference_doctype": "Course Lesson", "reference_docname": lesson},
-				pluck="name",
-			)
-
-			for topic in topics:
-				frappe.db.delete("Discussion Reply", {"topic": topic})
-				frappe.db.delete("Discussion Topic", topic)
-
-			frappe.delete_doc("Course Lesson", lesson)
-
-	for chapter in chapters:
-		frappe.delete_doc("Course Chapter", chapter)
-
+	_require_existing("LMS Course", course)
 	frappe.delete_doc("LMS Course", course)
+
+
+def _validate_name_type(name: str, label: str):
+	if not isinstance(name, str):
+		frappe.throw(_("{0} must be a string.").format(label))
+
+
+def _require_existing(doctype: str, name: str):
+	"""An empty name would reach the delete as no filter at all and match every row."""
+	if not name or not frappe.db.exists(doctype, name):
+		frappe.throw(_("{0} {1} does not exist.").format(_(doctype), name), frappe.DoesNotExistError)
 
 
 @frappe.whitelist(methods=["POST"])
 def delete_batch(batch: str):
+	_validate_name_type(batch, _("Batch"))
 	if not can_modify_batch(batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
-
-	frappe.db.delete("LMS Batch Enrollment", {"batch": batch})
-	frappe.db.delete("Batch Course", {"parent": batch, "parenttype": "LMS Batch"})
-	frappe.db.delete("LMS Assessment", {"parent": batch, "parenttype": "LMS Batch"})
-	frappe.db.delete("LMS Batch Timetable", {"parent": batch, "parenttype": "LMS Batch"})
-	frappe.db.delete("LMS Batch Feedback", {"batch": batch})
-	delete_batch_discussions(batch)
-	frappe.db.delete("LMS Batch", batch)
-
-
-def delete_batch_discussions(batch: str):
-	topics = frappe.get_all(
-		"Discussion Topic",
-		{"reference_doctype": "LMS Batch", "reference_docname": batch},
-		pluck="name",
-	)
-
-	for topic in topics:
-		frappe.db.delete("Discussion Reply", {"topic": topic})
-		frappe.db.delete("Discussion Topic", topic)
+	_require_existing("LMS Batch", batch)
+	# nosemgrep: lms-unjustified-ignore-permissions - can_modify_batch is the gate; a tagged Course Creator holds no delete DocPerm
+	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
 def give_discussions_permission():
@@ -2453,49 +2525,11 @@ def add_lesson(title: str, chapter: str, course: str, idx: int):
 
 @frappe.whitelist(methods=["POST"])
 def delete_chapter(chapter: str):
-	if not isinstance(chapter, str):
-		frappe.throw(_("chapter must be a string"))
-
-	course = frappe.db.get_value("Course Chapter", chapter, "course")
-	if not can_modify_course(course):
+	_validate_name_type(chapter, _("Chapter"))
+	_require_existing("Course Chapter", chapter)
+	if not can_modify_course(frappe.db.get_value("Course Chapter", chapter, "course")):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
-
-	if frappe.db.get_value("Course Chapter", chapter, "is_scorm_package"):
-		delete_scorm_package(chapter)
-
-	course = frappe.db.get_value("Chapter Reference", {"chapter": chapter}, "parent")
-
-	# Clean up per-lesson dependants before the raw lesson delete below, else discussions/progress orphan at the deleted lessons.
-	lessons = frappe.get_all("Course Lesson", {"chapter": chapter}, pluck="name")
-	for lesson in lessons:
-		topics = frappe.get_all(
-			"Discussion Topic",
-			{"reference_doctype": "Course Lesson", "reference_docname": lesson},
-			pluck="name",
-		)
-		for topic in topics:
-			frappe.db.delete("Discussion Reply", {"topic": topic})
-			frappe.db.delete("Discussion Topic", topic)
-		frappe.db.delete("LMS Course Progress", {"lesson": lesson})
-		frappe.db.delete("LMS Video Watch Duration", {"lesson": lesson})
-		# Raw db.delete below skips the controller's on_trash, so unlink back-references here.
-		cleanup_lesson_backreferences(lesson)
-
-	frappe.db.delete("Chapter Reference", {"chapter": chapter})
-	frappe.db.delete("Lesson Reference", {"parent": chapter})
-	frappe.db.delete("Course Lesson", {"chapter": chapter})
-	frappe.db.delete("Course Chapter", chapter)
-
-	# reset chapter reference index after deletion
-	if course:
-		chapters = frappe.get_all(
-			"Chapter Reference", filters={"parent": course}, fields=["name"], order_by="idx asc"
-		)
-
-		i = 1
-		for chapter in chapters:
-			frappe.db.set_value("Chapter Reference", chapter.name, "idx", i)
-			i += 1
+	frappe.delete_doc("Course Chapter", chapter)
 
 
 def delete_scorm_package(chapter: str):
@@ -2521,9 +2555,16 @@ def delete_scorm_package(chapter: str):
 		if any(package_dir and package_dir == sibling_dirs[root] for root, package_dir in dirs.items()):
 			return
 
-	for package_dir in dirs.values():
-		if package_dir and os.path.isdir(package_dir):
-			shutil.rmtree(package_dir)
+	# Removed once the delete commits, so a delete refused later in this transaction
+	# still finds its package.
+	package_dirs = [package_dir for package_dir in dirs.values() if package_dir]
+	frappe.db.after_commit.add(lambda: _remove_dirs(package_dirs))
+
+
+def _remove_dirs(dirs: list[str]):
+	for path in dirs:
+		if os.path.isdir(path):
+			shutil.rmtree(path)
 
 
 def _scorm_package_dir(root: str, course: str, stored: str) -> str | None:
@@ -2548,6 +2589,14 @@ def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int):
 		"Lesson Reference", {"parent": chapter_name, "idx": lesson_number}, "lesson"
 	)
 	save_progress(lesson_name, course)
+	# save_progress can decline without raising: no enrollment, or the lesson's
+	# requirements are not met yet. Report whether the lesson is now complete.
+	return bool(
+		frappe.db.exists(
+			"LMS Course Progress",
+			{"lesson": lesson_name, "member": frappe.session.user, "status": "Complete"},
+		)
+	)
 
 
 @frappe.whitelist()
@@ -2963,6 +3012,9 @@ def check_can_manage_member(member: str):
 @frappe.whitelist(methods=["POST"])
 def save_role(user: str, role: str, value: int):
 	frappe.only_for("Moderator")
+	if not isinstance(user, str) or user in ("Administrator", "Guest") or not frappe.db.exists("User", user):
+		frappe.throw(_("Member {0} does not exist.").format(user), frappe.DoesNotExistError)
+	check_can_manage_member(user)
 	if role not in LMS_ROLES:
 		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
 
@@ -3190,7 +3242,10 @@ def evaluate_programming_exercise(exercise: str, outputs: list) -> list[dict]:
 
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
 	doc.check_permission("read")
+	return _score_outputs(doc, outputs)
 
+
+def _score_outputs(doc, outputs: list) -> list[dict]:
 	if len(outputs) != len(doc.test_cases):
 		frappe.throw(_("Expected {0} outputs, got {1}").format(len(doc.test_cases), len(outputs)))
 
@@ -3214,45 +3269,71 @@ def _score_test_case(case, produced, author: bool) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def create_programming_exercise_submission(exercise: str, submission: str, code: str, test_cases: list):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+def create_programming_exercise_submission(exercise: str, submission: str, code: str):
+	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
 	if submission == "new":
-		return make_new_exercise_submission(exercise, code, test_cases)
-	else:
-		update_exercise_submission(submission, code, test_cases)
+		return make_new_exercise_submission(exercise, code)
+	update_exercise_submission(submission, code)
+	# The page takes the reply as the submission's name for its next save.
+	return submission
 
 
-def make_new_exercise_submission(exercise: str, code: str, test_cases: list):
+def run_submitted_code(exercise: str, code: str) -> tuple[list[dict], str]:
+	"""Run `code`, as the page ran it, against every test case on the code runner
+	and score it. Nothing the browser reports about a run is trusted, so a learner
+	cannot save a pass it did not earn, nor store a hidden case's answer in a row
+	it can read back. Returns the scored rows and the code to store."""
+	doc = frappe.get_doc("LMS Programming Exercise", exercise)
+	doc.check_permission("read")
+
+	outputs = run_test_cases(doc.language, code, doc.test_cases)
+	scored = _score_outputs(doc, outputs)
+	rows = [
+		{
+			"input": case.input,
+			"output": row["output"],
+			"expected_output": row["expected_output"],
+			"status": row["status"],
+		}
+		for case, row in zip(doc.test_cases, scored, strict=True)
+	]
+	return rows, code_to_store(doc.language, doc.starter_code, code)
+
+
+def make_new_exercise_submission(exercise: str, code: str):
+	rows, stored_code = run_submitted_code(exercise, code)
+
 	submission = frappe.new_doc("LMS Programming Exercise Submission")
 	submission.exercise = exercise
 	submission.member = frappe.session.user
-	submission.code = code
+	submission.code = stored_code
+	# Nothing stripped: tells the page not to add the boilerplate back on load.
+	submission.full_code = stored_code == code
+	for row in rows:
+		submission.append("test_cases", row)
 
-	for test_case in test_cases:
-		submission.append(
-			"test_cases",
-			{
-				"input": test_case.get("input"),
-				"output": test_case.get("output"),
-				"expected_output": test_case.get("expected_output"),
-				"status": test_case.get("status", test_case.get("status", "Failed")),
-			},
-		)
-
-	submission.status = get_exercise_status(test_cases)
+	submission.status = get_exercise_status(rows)
 	submission.flags.graded_on_server = True
 	submission.insert()
 	return submission.name
 
 
-def update_exercise_submission(submission: str, code: str, test_cases: list):
-	member = frappe.db.get_value("LMS Programming Exercise Submission", submission, "member")
+def update_exercise_submission(submission: str, code: str):
+	member, exercise = frappe.db.get_value(
+		"LMS Programming Exercise Submission", submission, ["member", "exercise"]
+	) or (None, None)
 	if member != frappe.session.user:
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
 
-	update_test_cases(test_cases, submission)
-	status = get_exercise_status(test_cases)
-	frappe.db.set_value("LMS Programming Exercise Submission", submission, {"status": status, "code": code})
+	# Run against the submission's own exercise, never one named in the request.
+	rows, stored_code = run_submitted_code(exercise, code)
+	update_test_cases(rows, submission)
+	status = get_exercise_status(rows)
+	frappe.db.set_value(
+		"LMS Programming Exercise Submission",
+		submission,
+		{"status": status, "code": stored_code, "full_code": stored_code == code},
+	)
 
 
 def get_exercise_status(test_cases: list):
@@ -3383,7 +3464,49 @@ def get_progress_distribution(progressList: list):
 	return distribution
 
 
+# //// Neoffice — upstream's bundled icons are its own mark: ours are rendered and served by neoffice_theme
+# //// (neoffice_theme/home_screen.py). A square app_logo set by the site still takes the "any" slot (upstream).
+BUNDLED_PWA_ICONS = [
+	{
+		"src": f"/assets/neoffice_theme/icons/home_screen/lms/icon-{size}.png",
+		"sizes": f"{size}x{size}",
+		"type": "image/png",
+		"purpose": "any",
+	}
+	for size in (192, 512)
+]
+
+# The smallest icon a browser accepts for installing a PWA.
+MIN_PWA_ICON_SIZE = 192
+
+
+def get_app_logo_icons() -> list[dict]:
+	"""Website Settings' app_logo as the "any" icon, at the size read from the file. Only a
+	square of at least MIN_PWA_ICON_SIZE: a wide wordmark or a favicon would be stretched
+	or blurred, and it replaces both bundled icons."""
+	logo = frappe.db.get_single_value("Website Settings", "app_logo")
+	if not logo or not logo.startswith("/files/"):
+		return []
+	public_files = os.path.realpath(frappe.get_site_path("public", "files"))
+	path = os.path.realpath(frappe.get_site_path("public", logo.lstrip("/")))
+	if not path.startswith(public_files + os.sep):
+		return []
+
+	from PIL import Image
+
+	try:
+		with Image.open(path) as image:
+			width, height = image.size
+			mime = Image.MIME.get(image.format)
+	except OSError:
+		return []
+	if width != height or width < MIN_PWA_ICON_SIZE or not mime:
+		return []
+	return [{"src": logo, "sizes": f"{width}x{height}", "type": mime, "purpose": "any"}]
+
+
 # //// Neoffice — the reason our CI asks of a public method: a phone reads this file before anybody signs in.
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant; the manifest is public by design and reads only Website Settings branding. Flagged because semgrep ci re-scans the whole function when its body changes.
 @frappe.whitelist(allow_guest=True)
 def get_pwa_manifest():  # permission-check: ok the name and icons of the site's training page, public
 	"""Web app manifest for installing the LMS as a PWA."""
@@ -3404,14 +3527,16 @@ def get_pwa_manifest():  # permission-check: ok the name and icons of the site's
 	# //// Neoffice — upstream's icons are its own mark: ours are rendered and served by neoffice_theme
 	# //// (neoffice_theme/home_screen.py), from the drawing the cockpit shows for this application.
 	icons = [
-		{
-			"src": f"/assets/neoffice_theme/icons/home_screen/lms/{name}-{size}.png",
-			"sizes": f"{size}x{size}",
-			"type": "image/png",
-			"purpose": purpose,
-		}
-		for name, purpose in (("icon", "any"), ("icon-maskable", "maskable"))
-		for size in (192, 512)
+		*(get_app_logo_icons() or BUNDLED_PWA_ICONS),
+		*(
+			{
+				"src": f"/assets/neoffice_theme/icons/home_screen/lms/icon-maskable-{size}.png",
+				"sizes": f"{size}x{size}",
+				"type": "image/png",
+				"purpose": "maskable",
+			}
+			for size in (192, 512)
+		),
 	]
 
 	manifest = {
@@ -3429,11 +3554,7 @@ def get_pwa_manifest():  # permission-check: ok the name and icons of the site's
 		# Split by purpose rather than the previous combined "maskable any": a
 		# maskable icon is drawn with its edges cropped to the platform's shape,
 		# so reusing one image for both gives a clipped icon wherever the "any"
-		# slot is used. The 512 has been on disk unused.
-		#
-		# Website Settings' banner_image is deliberately NOT a source here. It is
-		# a wide banner, and it was being declared as 192x192, so any site that
-		# set one got a squashed app icon.
+		# slot is used. banner_image is a wide banner, so it is never an icon.
 		"icons": icons,  # //// Neoffice — ours, above; upstream lists its own mark here.
 	}
 
@@ -4142,6 +4263,7 @@ def get_popular_courses():
 def get_my_batches():
 	my_batches = []
 	batches = get_my_latest_batches()
+	progress = get_batch_progress(batches)
 
 	if not len(batches):
 		batches = get_upcoming_batches()
@@ -4149,9 +4271,114 @@ def get_my_batches():
 	for batch in batches:
 		batch_details = get_batch_details(batch)
 		if batch_details:
+			batch_progress = progress.get(batch, {})
+			batch_details.progress = batch_progress.get("progress")
+			batch_details.progress_breakdown = batch_progress.get("breakdown")
 			my_batches.append(batch_details)
 
 	return my_batches
+
+
+def get_batch_progress(batches: list) -> dict:
+	"""The session user's progress in each batch, with a breakdown per part.
+
+	The parts are the batch's courses and, when their attendance is tracked, its
+	live classes. The batch progress is the share of all items across the parts
+	(outline lessons and live classes) that the user finished, so a long course
+	weighs more than a short one.
+	"""
+	if not batches:
+		return {}
+
+	total, finished, breakdown = Counter(), Counter(), defaultdict(list)
+	for batch, title, part_finished, part_total in [
+		*get_batch_course_parts(batches),
+		*get_batch_live_class_parts(batches),
+	]:
+		total[batch] += part_total
+		finished[batch] += part_finished
+		breakdown[batch].append({"title": title, "progress": flt(part_finished / part_total * 100, 2)})
+
+	return {
+		batch: {"progress": flt(finished[batch] / total[batch] * 100, 2), "breakdown": breakdown[batch]}
+		for batch in total
+	}
+
+
+def get_batch_course_parts(batches: list) -> list:
+	"""(batch, course title, lessons completed, lessons) for each batch course with an outline."""
+	batch_courses = frappe.get_all(
+		"Batch Course",
+		{"parent": ("in", batches), "parenttype": "LMS Batch"},
+		["parent", "course"],
+		order_by="idx",
+	)
+	courses = list({row.course for row in batch_courses})
+	if not courses:
+		return []
+
+	chapter = frappe.qb.DocType("Chapter Reference")
+	lesson = frappe.qb.DocType("Lesson Reference")
+	outline = (
+		frappe.qb.from_(chapter)
+		.join(lesson)
+		.on(lesson.parent == chapter.chapter)
+		.where(chapter.parent.isin(courses))
+		.select(chapter.parent, lesson.lesson)
+	).run()
+	completed = frappe.get_all(
+		"LMS Course Progress",
+		{"member": frappe.session.user, "status": "Complete", "course": ("in", courses)},
+		["course", "lesson"],
+		as_list=True,
+	)
+	titles = dict(frappe.get_all("LMS Course", {"name": ("in", courses)}, ["name", "title"], as_list=True))
+
+	lessons, done = defaultdict(set), defaultdict(set)
+	for course, name in outline:
+		lessons[course].add(name)
+	for course, name in completed:
+		done[course].add(name)
+
+	return [
+		(
+			row.parent,
+			titles.get(row.course),
+			len(lessons[row.course] & done[row.course]),
+			len(lessons[row.course]),
+		)
+		for row in batch_courses
+		if lessons[row.course]
+	]
+
+
+def get_batch_live_class_parts(batches: list) -> list:
+	"""(batch, "Live Classes", classes attended, classes) for each batch with tracked attendance.
+
+	Only classes whose attendance was synced count: Google Meet classes and classes
+	that have not happened yet carry no attendance, so the learner could not finish them.
+	"""
+	live_classes = frappe.get_all(
+		"LMS Live Class",
+		{"batch_name": ("in", batches), "attendees": (">", 0)},
+		["name", "batch_name"],
+	)
+	if not live_classes:
+		return []
+
+	attended = set(
+		frappe.get_all(
+			"LMS Live Class Participant",
+			{"member": frappe.session.user, "live_class": ("in", [row.name for row in live_classes])},
+			pluck="live_class",
+		)
+	)
+
+	classes, present = Counter(), Counter()
+	for row in live_classes:
+		classes[row.batch_name] += 1
+		present[row.batch_name] += row.name in attended
+	return [(batch, _("Live Classes"), present[batch], classes[batch]) for batch in classes]
 
 
 def get_my_latest_batches():
@@ -4228,7 +4455,34 @@ def get_lesson_completion_stats(course: str):
 		.run(as_dict=True)
 	)
 
+	watch_seconds = _average_watch_seconds(course)
+	for row in rows:
+		row.watch_seconds = watch_seconds.get(row.lesson_name)
 	return rows
+
+
+def _average_watch_seconds(course: str) -> dict:
+	"""Seconds of video a student who watched the lesson watched in it, on average.
+
+	A lesson can hold several videos, so each student's time is summed first."""
+	Watch = frappe.qb.DocType("LMS Video Watch Duration")
+	per_member = (
+		frappe.qb.from_(Watch)
+		.select(
+			Watch.lesson,
+			fn.Sum(Cast_(Watch.watch_time, "DECIMAL(12,2)")).as_("seconds"),
+		)
+		.where(Watch.course == course)
+		.groupby(Watch.lesson, Watch.member)
+		.as_("per_member")
+	)
+	return {
+		lesson: round(flt(seconds))
+		for lesson, seconds in frappe.qb.from_(per_member)
+		.select(per_member.lesson, fn.Avg(per_member.seconds))
+		.groupby(per_member.lesson)
+		.run()
+	}
 
 
 @frappe.whitelist()
@@ -4314,21 +4568,12 @@ def get_course_assignment_progress(course: str, member: str):
 
 def get_course_programming_exercise_progress(course: str, member: str):
 	exercises = get_assessment_from_lesson(course, "program")
+	latest = _latest_exercise_submissions(exercises, member)
 	submissions = []
 
 	for exercise in exercises:
-		exercise_subs = frappe.get_all(
-			"LMS Programming Exercise Submission",
-			{
-				"exercise": exercise,
-				"member": member,
-			},
-			["name", "status", "exercise", "exercise_title"],
-			order_by="creation desc",
-			limit=1,
-		)
-		if len(exercise_subs):
-			submissions.append(exercise_subs[0])
+		if exercise in latest:
+			submissions.append(latest[exercise])
 		else:
 			submissions.append(
 				{
@@ -4401,6 +4646,10 @@ def clear_demo_data():
 	quiz_title = "Do you know Frappe Learning?"
 	if frappe.db.exists("LMS Quiz", {"title": quiz_title}):
 		frappe.db.delete("LMS Quiz", {"title": quiz_title})
+
+	batch = demo_batch()
+	if batch and frappe.db.exists("LMS Batch", batch):
+		delete_batch(batch)
 
 	demo_course = frappe.get_all("LMS Course", {"title": "A guide to Frappe Learning"}, pluck="name")
 
@@ -4504,6 +4753,36 @@ def export_course_as_file(course_name: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
+# About 5 GB an hour in 25 MB chunks, so several 1 GB packages fit in one go.
+@rate_limit(limit=200, seconds=60 * 60, user_based=True)
+def upload_zip():
+	"""Save a course archive or a SCORM package as a private File of the caller's.
+
+	upload_file refuses a ZIP from anyone without desk access, which is every LMS
+	role, so the people who build courses could not upload either. Once
+	frappe/lms#3557 gives LMS roles desk access, upload_file takes a ZIP and this can go.
+
+	Takes chunks like lms.lms.uploads.upload_file. Every chunk but the last returns None."""
+	frappe.only_for(["Moderator", "Course Creator"])
+	upload = frappe.request.files.get("file")
+	if not upload or not (upload.filename or "").lower().endswith(".zip"):
+		frappe.throw(_("Please upload a ZIP file."))
+
+	content = get_upload_content(upload)
+	if content is None:
+		return None
+
+	if not zipfile.is_zipfile(io.BytesIO(content)):
+		frappe.throw(_("This file is not a valid ZIP archive."))
+
+	# Inserted under the caller's own File permissions; File applies the size limit.
+	file = frappe.get_doc(
+		{"doctype": "File", "file_name": upload.filename, "is_private": 1, "content": content}
+	).insert()
+	return file.as_dict()
+
+
+@frappe.whitelist(methods=["POST"])
 def import_course_from_zip(zip_file_path: str):
 	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read."""
 	frappe.only_for(["Moderator", "Course Creator"])
@@ -4536,3 +4815,33 @@ def delete_category(category: str):
 
 	frappe.delete_doc("LMS Category", category)
 	return unlinked
+
+
+@frappe.whitelist()
+def get_system_preferences():
+	from frappe.core.doctype.user.user import get_timezones
+
+	return {
+		"language": frappe.db.get_single_value("System Settings", "language"),
+		"time_zone": frappe.db.get_single_value("System Settings", "time_zone"),
+		"timezones": get_timezones().get("timezones", []),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_system_preferences(language: str = None, time_zone: str = None):
+	from frappe.core.doctype.user.user import get_timezones
+
+	frappe.only_for("System Manager")
+
+	if language:
+		if not frappe.db.exists("Language", language):
+			frappe.throw(_("{0} is not a valid language").format(language))
+		frappe.db.set_single_value("System Settings", "language", language)
+
+	if time_zone:
+		if time_zone not in get_timezones().get("timezones", []):
+			frappe.throw(_("{0} is not a valid timezone").format(time_zone))
+		frappe.db.set_single_value("System Settings", "time_zone", time_zone)
+
+	frappe.clear_cache()

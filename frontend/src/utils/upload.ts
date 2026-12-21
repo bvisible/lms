@@ -12,6 +12,8 @@ import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
 import { embedFrame } from '@/utils/blockDom'
 import { safeUrl } from '@/utils/safeUrl'
 import translationPlugin from '../translation'
+import { AUDIO_LINK, fileExtension, isAudioType } from '@/utils/audio'
+import { usersStore } from '@/stores/user'
 
 // What the block saves: an uploaded file and, for a video, its in-video quizzes.
 interface UploadData {
@@ -32,10 +34,10 @@ interface UploadedFile {
 }
 
 // An iframe cannot clip its own corners in every browser, so it sits in a
-// wrapper drawn like the assessment cards.
+// rounded wrapper.
 const embedCard = (child: HTMLElement): HTMLDivElement => {
 	const card = document.createElement('div')
-	card.className = 'overflow-hidden rounded-7 border border-outline-gray-2'
+	card.className = 'overflow-hidden rounded-7'
 	card.append(child)
 	return card
 }
@@ -46,6 +48,7 @@ export class Upload {
 	config: Record<string, unknown>
 	wrapper!: HTMLDivElement
 	app: App | null = null
+	uploader: App | null = null
 
 	constructor({
 		data,
@@ -81,6 +84,23 @@ export class Upload {
 		return true
 	}
 
+	// A pasted link to an audio file becomes a player without uploading it.
+	static get pasteConfig() {
+		return { patterns: { audio: AUDIO_LINK } }
+	}
+
+	onPaste(event: { type: string; detail: { data: string } }): void {
+		if (event.type !== 'pattern') return
+		const file_url = event.detail.data.trim()
+		this.data = { file_url, file_type: fileExtension(file_url), quizzes: [] }
+		// The block rendered its uploader before the paste arrived; it goes, so it
+		// opens no file picker.
+		this.uploader?.unmount()
+		this.uploader = null
+		this.wrapper.replaceChildren()
+		this.renderFile(this.data as UploadedFile)
+	}
+
 	render(): HTMLDivElement {
 		this.wrapper = document.createElement('div')
 
@@ -96,6 +116,7 @@ export class Upload {
 	renderFile(file: UploadedFile): void {
 		this.wrapper.className = 'not-prose my-5'
 		if (this.isVideo(file.file_type)) {
+			this.wrapper.normalize = () => undefined
 			const app = createApp(VideoBlock, {
 				file: file.file_url,
 				readOnly: this.readOnly,
@@ -107,15 +128,23 @@ export class Upload {
 			})
 			registerDirectives(app)
 			app.use(translationPlugin)
+			// The quizzes an in-video quiz renders read the session user the way
+			// mountBlock() provides it; without this they get undefined and Check
+			// and Submit throw before they ever reach the server.
+			app.provide('$user', usersStore().userResource)
 			app.config.globalProperties.$dialog = createDialog
 			app.mount(this.wrapper)
+			this.app = app
 			return
 		} else if (this.isAudio(file.file_type)) {
 			const app = createApp(AudioBlock, {
 				file: file.file_url,
 			})
 			registerDirectives(app)
+			// The player's labels call __(); without this it fails to render at all.
+			app.use(translationPlugin)
 			app.mount(this.wrapper)
+			this.app = app
 			return
 		} else if (file.file_type == 'PDF') {
 			// WebKit refuses to scroll a PDF in an <iframe>, so it gets the inline
@@ -123,12 +152,16 @@ export class Upload {
 			// pdf.js worker + render tasks down. Everywhere else keeps the native
 			// plugin. See utils/pdfViewer.
 			if (!usesWebkitPdfViewer()) {
-				const frame = embedFrame(file.file_url, {
-					width: '100%',
-					height: '700px',
-					class: 'block',
-					type: 'application/pdf',
-				})
+				const frame = embedFrame(
+					file.file_url,
+					{
+						width: '100%',
+						height: '700px',
+						class: 'block',
+						type: 'application/pdf',
+					},
+					__('PDF document')
+				)
 				this.wrapper.replaceChildren(...(frame ? [embedCard(frame)] : []))
 				return
 			}
@@ -144,8 +177,7 @@ export class Upload {
 			if (src) {
 				const img = document.createElement('img')
 				img.setAttribute('src', src)
-				img.className =
-					'block w-full rounded-7 overflow-hidden border border-outline-gray-2'
+				img.className = 'block w-full rounded-7 overflow-hidden'
 				img.setAttribute('width', '100%')
 				this.wrapper.replaceChildren(img)
 			}
@@ -165,6 +197,7 @@ export class Upload {
 		registerDirectives(app)
 		app.use(translationPlugin)
 		app.mount(this.wrapper)
+		this.uploader = app
 	}
 
 	validate(savedData: UploadData): boolean {
@@ -190,6 +223,8 @@ export class Upload {
 			this.app.unmount()
 			this.app = null
 		}
+		this.uploader?.unmount()
+		this.uploader = null
 	}
 
 	isVideo(type: string): boolean {
@@ -197,6 +232,6 @@ export class Upload {
 	}
 
 	isAudio(type: string): boolean {
-		return ['mp3', 'wav', 'ogg'].includes(type.toLowerCase())
+		return isAudioType(type)
 	}
 }

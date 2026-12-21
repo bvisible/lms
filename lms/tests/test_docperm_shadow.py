@@ -5,7 +5,8 @@ import io
 from contextlib import redirect_stdout
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.permissions import rights
+from frappe.tests import IntegrationTestCase
 
 from lms.lms.docperm_shadow import (
 	LMS_MANAGED_CUSTOM_DOCPERM_DOCTYPES,
@@ -16,7 +17,7 @@ from lms.lms.docperm_shadow import (
 ALERT_TITLE_FRAGMENT = "Custom DocPerm"
 
 
-class TestDocPermShadow(FrappeTestCase):
+class TestDocPermShadow(IntegrationTestCase):
 	"""A Custom DocPerm row replaces a doctype's shipped permissions wholesale
 	(frappe.model.meta.Meta.set_custom_permissions), so a shipped permlevel > 0 row
 	stops applying with no error and no log line. These pin what the migrate-time
@@ -29,7 +30,7 @@ class TestDocPermShadow(FrappeTestCase):
 		self.touched_doctypes: set[str] = set()
 
 	def tearDown(self):
-		# FrappeTestCase rolls the transaction back once per class, not per test,
+		# IntegrationTestCase rolls the transaction back once per class, not per test,
 		# so a DocPerm row moved here is still moved when the next test reads it.
 		# Restore the shared rows by hand, newest first.
 		for name, permlevel in reversed(self.moved_permlevels):
@@ -56,7 +57,7 @@ class TestDocPermShadow(FrappeTestCase):
 		return row.role, permlevel
 
 	# //// Neoffice — permlevel added for the carried-row tests below (neoffice-maintenance#1963)
-	def add_custom_docperm(self, doctype: str, role: str, permlevel: int = 0) -> None:
+	def add_custom_docperm(self, doctype: str, role: str, permlevel: int = 0, **values) -> None:
 		"""What frappe writes the moment an admin saves a row in Role Permissions Manager."""
 		perm = frappe.new_doc("Custom DocPerm")
 		perm.update(
@@ -67,12 +68,21 @@ class TestDocPermShadow(FrappeTestCase):
 				"role": role,
 				"permlevel": permlevel,  # //// Neoffice — the carried-row tests below need a permlevel
 				"read": 1,
+				**values,
 			}
 		)
 		# nosemgrep: lms-unjustified-ignore-permissions - stands in for the admin action under test
 		perm.insert(ignore_permissions=True)
 		self.added_custom_perms.append(perm.name)
 		self.touched_doctypes.add(doctype)
+
+	def get_shipped_grants(self, doctype: str, role: str, permlevel: int, fields=rights) -> frappe._dict:
+		return frappe.db.get_value(
+			"DocPerm",
+			{"parent": doctype, "role": role, "permlevel": permlevel},
+			list(fields),
+			as_dict=True,
+		)
 
 	def get_alert(self) -> str:
 		log = self.get_latest_alerts(fields=["method", "error"])
@@ -106,16 +116,20 @@ class TestDocPermShadow(FrappeTestCase):
 
 	# //// Neoffice — the alert fired on every migrate even once the reconcile patches had
 	# carried the shipped permlevel rows into the Custom DocPerm set (neoffice-maintenance#1963)
+	# //// On 16 upstream skips the covered rows itself, and a custom row covers only when it carries the shipped grants.
 	def test_a_shipped_permlevel_row_the_custom_set_carries_is_not_reported(self):
 		role, permlevel = self.ship_permlevel_row("LMS Course")
 		self.add_custom_docperm("LMS Course", "Moderator")
-		self.add_custom_docperm("LMS Course", role, permlevel)
+		self.add_custom_docperm(
+			"LMS Course", role, permlevel, **self.get_shipped_grants("LMS Course", role, permlevel)
+		)
 
 		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
 
 	def test_only_the_shipped_permlevel_rows_the_custom_set_lacks_are_reported(self):
 		carried_role, permlevel = self.ship_permlevel_row("LMS Course")
-		self.add_custom_docperm("LMS Course", carried_role, permlevel)
+		shipped = self.get_shipped_grants("LMS Course", carried_role, permlevel)
+		self.add_custom_docperm("LMS Course", carried_role, permlevel, **shipped)
 		missing = frappe.db.get_value(
 			"DocPerm",
 			{"parent": "LMS Course", "parenttype": "DocType", "permlevel": 0, "role": ("!=", carried_role)},
@@ -131,7 +145,9 @@ class TestDocPermShadow(FrappeTestCase):
 	def test_the_alert_stays_quiet_once_the_custom_set_carries_every_row(self):
 		role, permlevel = self.ship_permlevel_row("LMS Course")
 		self.add_custom_docperm("LMS Course", "Moderator")
-		self.add_custom_docperm("LMS Course", role, permlevel)
+		self.add_custom_docperm(
+			"LMS Course", role, permlevel, **self.get_shipped_grants("LMS Course", role, permlevel)
+		)
 		latest_before = self.get_latest_alerts(pluck="name")
 
 		stdout = io.StringIO()
@@ -140,6 +156,42 @@ class TestDocPermShadow(FrappeTestCase):
 
 		self.assertEqual(self.get_latest_alerts(pluck="name"), latest_before)
 		self.assertEqual(stdout.getvalue(), "")
+
+	def test_equivalent_custom_permlevel_grants_are_not_reported(self):
+		role, permlevel = self.ship_permlevel_row("LMS Course")
+		shipped = self.get_shipped_grants("LMS Course", role, permlevel, fields=[*rights, "if_owner"])
+		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+
+		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
+
+	def test_custom_permlevel_with_missing_write_is_still_reported(self):
+		role, permlevel = self.ship_permlevel_row("LMS Course")
+		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
+		self.assertEqual(shipped.write, 1)
+		shipped.write = 0
+		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+
+		self.assertIn((role, permlevel), get_shadowed_permlevel_rows()["LMS Course"])
+
+	def test_split_custom_grants_together_cover_the_shipped_grants(self):
+		role, permlevel = self.ship_permlevel_row("LMS Course")
+		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
+		self.assertEqual(shipped.write, 1)
+		shipped.write = 0
+		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, read=0, write=1)
+
+		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
+
+	def test_an_owner_only_flag_on_a_permlevel_row_does_not_narrow_it(self):
+		"""Frappe applies `if_owner` only at permlevel 0 and clears it on save above that.
+		A row saved before that still carries the flag, so set it directly."""
+		role, permlevel = self.ship_permlevel_row("LMS Course")
+		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
+		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+		frappe.db.set_value("Custom DocPerm", self.added_custom_perms[-1], "if_owner", 1)
+
+		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
 
 	def test_a_custom_docperm_without_a_shipped_permlevel_row_is_not_reported(self):
 		self.add_custom_docperm("LMS Batch", "Moderator")

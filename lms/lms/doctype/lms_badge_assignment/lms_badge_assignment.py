@@ -29,7 +29,7 @@ class LMSBadgeAssignment(Document):
 
 		if frappe.db.exists(
 			"LMS Badge Assignment",
-			{"badge": self.badge, "member": self.member, "name": ["!=", self.name or ""]},
+			{"badge": self.badge, "member": self.member, "name": ["!=", self.name]},
 		):
 			frappe.throw(
 				_("Badge {0} has already been assigned to this {1}.").format(self.badge, self.member)
@@ -42,6 +42,9 @@ class LMSBadgeAssignment(Document):
 
 		if not badge_details:
 			return
+
+		if not badge_details.enabled and (self.is_new() or self.has_value_changed("badge")):
+			frappe.throw(_("Badge {0} is disabled.").format(self.badge))
 
 		if badge_details.reference_doctype and badge_details.user_field and badge_details.condition:
 			user_field = badge_details.user_field

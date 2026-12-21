@@ -34,6 +34,7 @@ from lms.lms.permissions import (
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,
+	delete_discussions,
 	get_course_progress,
 	get_editorjs_blocks,
 	get_ordered_lesson_rows,
@@ -52,10 +53,16 @@ class CourseLesson(Document):
 		self.validate_progress_recalculation()
 
 	def on_trash(self):
+		# Runs before delete_doc's link check, so the discussion topics that link the
+		# lesson go first.
+		delete_discussions("Course Lesson", self.name)
+		frappe.db.delete("LMS Course Progress", {"lesson": self.name})
+		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.name})
 		cleanup_lesson_backreferences(self.name)
 
 	def after_delete(self):
-		self.validate_progress_recalculation()
+		if not self.flags.in_chapter_delete:
+			self.validate_progress_recalculation()
 
 	def validate(self):
 		self.content = sanitize_editorjs(self.content)
@@ -107,20 +114,7 @@ class CourseLesson(Document):
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:
 			return
-
-		enrollments = frappe.db.get_all(
-			"LMS Enrollment",
-			filters={"course": self.course},
-			fields=["name", "member"],
-		)
-		if not len(enrollments):
-			return
-
-		frappe.enqueue(method=self.recalculate_progress, queue="long", is_async=True, enrollments=enrollments)
-
-	def recalculate_progress(self, enrollments):
-		for enrollment in enrollments:
-			recalculate_course_progress(self.course, enrollment.member)
+		enqueue_progress_recalculation(self.course)
 
 	def validate_quiz_id(self):
 		if self.quiz_id and not frappe.db.exists("LMS Quiz", self.quiz_id):
@@ -148,6 +142,28 @@ class CourseLesson(Document):
 						"lesson": self.name,
 					},
 				)
+
+
+def enqueue_progress_recalculation(course: str):
+	members = frappe.get_all("LMS Enrollment", filters={"course": course}, pluck="member")
+	if not members:
+		return
+	# After commit, so the job recounts against the outline this transaction leaves.
+	frappe.enqueue(
+		recalculate_progress,
+		queue="long",
+		course=course,
+		members=members,
+		enqueue_after_commit=True,
+	)
+
+
+def recalculate_progress(course: str, members: list[str]):
+	for member in members:
+		recalculate_course_progress(course, member)
+		# A background job, so commit per learner: each enrolment and its progress rows
+		# stay locked only for that learner's recount, not the whole course's.
+		frappe.db.commit()  # nosemgrep
 
 
 def may_restamp_quiz(quiz: str, lesson: str) -> bool:
@@ -183,6 +199,10 @@ def cleanup_lesson_backreferences(lesson: str):
 	frappe.db.set_value("LMS Quiz", {"lesson": lesson}, "lesson", None)
 	frappe.db.set_value("LMS Enrollment", {"current_lesson": lesson}, "current_lesson", None)
 	frappe.db.set_value("LMS Assignment Submission", {"lesson": lesson}, "lesson", None)
+	# Timetable rows, in batches and templates alike, schedule the lesson itself.
+	frappe.db.delete(
+		"LMS Batch Timetable", {"reference_doctype": "Course Lesson", "reference_docname": lesson}
+	)
 
 
 def has_permission(doc, ptype="read", user=None):
@@ -567,6 +587,9 @@ def save_progress(lesson: str, course: str | None = None, scorm_details: dict = 
 		frappe.throw(_("This lesson does not belong to the course."))
 	course = lesson_course
 
+	if scorm_details and not is_scorm_lesson(lesson):
+		frappe.throw(_("This lesson does not play a SCORM package."), frappe.PermissionError)
+
 	# The completion path writes the enrollment twice: LMS Course Progress.on_update
 	# recalculates progress, then this advances current_lesson. Batch them so the
 	# request emits a single on_update, as the pre-regression .save() did.
@@ -574,8 +597,24 @@ def save_progress(lesson: str, course: str | None = None, scorm_details: dict = 
 		return _save_progress(lesson, course, scorm_details)
 
 
+def is_scorm_lesson(lesson: str) -> bool:
+	"""Whether the SCORM player plays this lesson. A chapter switched to SCORM keeps its
+	other lessons, and those still complete by their own rules."""
+	# course_chapter imports this module.
+	from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
+
+	chapter, is_scorm_package = frappe.db.get_value(
+		"Course Lesson", lesson, ["chapter", "chapter.is_scorm_package"]
+	)
+	return bool(is_scorm_package) and get_scorm_lesson(chapter) == lesson
+
+
 def _save_progress(lesson: str, course: str, scorm_details: dict = None):
-	membership = frappe.db.exists("LMS Enrollment", {"course": course, "member": frappe.session.user})
+	# Locked first, so completions for one enrollment run one after the other and the
+	# recount below sees the lessons the earlier ones recorded.
+	membership = frappe.db.get_value(
+		"LMS Enrollment", {"course": course, "member": frappe.session.user}, "name", for_update=True
+	)
 	if not membership:
 		return 0
 
@@ -601,6 +640,7 @@ def _save_progress(lesson: str, course: str, scorm_details: dict = None):
 
 	if scorm_details:
 		scorm_details = frappe._dict(**scorm_details)
+		scorm_details.is_complete = cint(scorm_details.is_complete)
 
 	if not progress_already_exists and requirements_met and not scorm_details:
 		try:
@@ -647,7 +687,7 @@ def _save_progress(lesson: str, course: str, scorm_details: dict = None):
 	):
 		next_lesson = get_next_lesson(course, lesson)
 
-	progress = get_course_progress(course)
+	progress = get_course_progress(course, for_update=True)
 	if not is_demo_course(course):
 		capture("course_progress", "lms")
 

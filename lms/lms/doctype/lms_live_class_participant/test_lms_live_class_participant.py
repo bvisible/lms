@@ -2,16 +2,16 @@
 # See license.txt
 
 # import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
-# On FrappeTestCase, the doctype test records and all
+# On IntegrationTestCase, the doctype test records and all
 # link-field test record dependencies are recursively loaded
 # Use these module variables to add/remove to/from that list
 EXTRA_TEST_RECORD_DEPENDENCIES = []  # eg. ["User"]
 IGNORE_TEST_RECORD_DEPENDENCIES = []  # eg. ["User"]
 
 
-class UnitTestLMSLiveClassParticipant(FrappeTestCase):
+class UnitTestLMSLiveClassParticipant(UnitTestCase):
 	"""
 	Unit tests for LMSLiveClassParticipant.
 	Use this class for testing individual functions and methods.
@@ -20,7 +20,7 @@ class UnitTestLMSLiveClassParticipant(FrappeTestCase):
 	pass
 
 
-class IntegrationTestLMSLiveClassParticipant(FrappeTestCase):
+class IntegrationTestLMSLiveClassParticipant(IntegrationTestCase):
 	"""
 	Integration tests for LMSLiveClassParticipant.
 	Use this class for testing interactions between multiple components.

@@ -10,20 +10,18 @@
 					v-if="program.data?.is_member"
 					:theme="program.data.progress < 100 ? 'amber' : 'green'"
 				>
-					{{ program.data.progress }}% {{ __('completed') }}
+					{{ __('{0}% completed').format(program.data.progress) }}
 				</Badge>
 
-				<Tooltip
-					v-if="program.data?.enforce_course_order"
-					side="right"
-					:text="
-						__(
-							'Courses must be completed in order. You can only start the next course after completing the previous one.'
-						)
-					"
-				>
-					<span class="lucide-info size-3 cursor-pointer" />
-				</Tooltip>
+				<template v-if="program.data?.enforce_course_order">
+					<Tooltip :side="inlineEndSide()" :text="courseOrderNote">
+						<span
+							class="lucide-info size-3 cursor-pointer"
+							aria-hidden="true"
+						/>
+					</Tooltip>
+					<span class="sr-only">{{ courseOrderNote }}</span>
+				</template>
 			</span>
 		</template>
 
@@ -31,29 +29,28 @@
 		<div v-if="program.data?.is_member" class="px-5 pb-10">
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-5">
 				<div
-					v-for="course in program.data.courses"
+					v-for="(course, index) in program.data.courses"
 					:key="course.name"
-					class="relative group"
-					:class="
-						(course.eligible && program.data.enforce_course_order) ||
-						!program.data.enforce_course_order
-							? 'cursor-pointer'
-							: 'cursor-default'
+					:tabindex="isLocked(course) ? 0 : undefined"
+					:aria-describedby="
+						isLocked(course) ? `${lockNoteId}-${index}` : undefined
 					"
+					class="relative group"
 				>
 					<CourseCard
 						:course="course"
-						@click="openCourse(course, program.data.enforce_course_order)"
+						:to="isLocked(course) ? undefined : courseRoute(course)"
 					/>
 					<div
-						v-if="!course.eligible && program.data.enforce_course_order"
-						class="absolute inset-0 flex flex-col items-center justify-center space-y-2 text-ink-base rounded-5 invisible group-hover:visible [@media(hover:none)]:group-active:visible"
+						v-if="isLocked(course)"
+						:id="`${lockNoteId}-${index}`"
+						class="absolute inset-0 flex flex-col items-center justify-center space-y-2 text-ink-base rounded-5 invisible group-hover:visible group-focus-within:visible [@media(hover:none)]:group-active:visible"
 						:style="{
 							background:
 								'radial-gradient(circle, darkgray 0%, lightgray 100%)',
 						}"
 					>
-						<span class="lucide-lock-keyhole size-5" />
+						<span class="lucide-lock-keyhole size-5" aria-hidden="true" />
 						<span class="font-medium text-center leading-5 px-10">
 							{{
 								__('Please complete the previous course to unlock this one.')
@@ -67,7 +64,8 @@
 </template>
 <script setup lang="ts">
 //// Neoffice — port of upstream b9aa0c49: no generic API call, no injected user (see the resource below)
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
+import { inlineEndSide } from '@/utils/textDirection'
 import PageHeader from '@/components/Layouts/PageHeader.vue'
 import PageBody from '@/components/Layouts/PageBody.vue'
 //// Neoffice — port of upstream b9aa0c49: `call` is no longer needed (see the resource below)
@@ -76,6 +74,7 @@ import { sessionStore } from '@/stores/session'
 
 import { useRouter } from 'vue-router'
 import CourseCard from '@/components/CourseCard.vue'
+import type { CourseDetails } from '@/types/api'
 
 const { brand } = sessionStore()
 const router = useRouter()
@@ -89,6 +88,7 @@ const props = defineProps<{
 // //// get_program_details says whether the viewer is one. The page used to ask the generic API
 // //// for the viewer's member row, filtering on `member`, a field only the program's staff read;
 // //// frappe v15.130 refuses that filter (frappe#46659) and a learner could not open the program.
+// Members only: get_program_details says whether the viewer is one.
 const program = createResource({
 	url: 'lms.lms.utils.get_program_details',
 	params: {
@@ -104,13 +104,21 @@ const program = createResource({
 	},
 })
 
-const openCourse = (course: any, enforceCourseOrder: boolean) => {
-	if (!course.eligible && enforceCourseOrder) return
-	router.push({
-		name: 'CourseDetail',
-		params: { courseName: course.name },
-	})
-}
+const courseOrderNote = __(
+	'Courses must be completed in order. You can only start the next course after completing the previous one.'
+)
+
+type ProgramCourseCard = Pick<CourseDetails, 'name'> & { eligible: boolean }
+
+const lockNoteId = useId()
+
+const isLocked = (course: ProgramCourseCard) =>
+	!course.eligible && Boolean(program.data?.enforce_course_order)
+
+const courseRoute = (course: ProgramCourseCard) => ({
+	name: 'CourseDetail',
+	params: { courseName: course.name },
+})
 
 const breadcrumbs = computed(() => {
 	return [

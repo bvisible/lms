@@ -4,7 +4,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 from frappe.utils import add_days, format_time, getdate, to_timedelta
 
 from lms.lms.api import save_role
@@ -223,7 +223,7 @@ class TestTodaysSlots(BaseTestUtils):
 
 
 @patch("lms.lms.utils.get_system_timezone", return_value="Asia/Kolkata")
-class TestSlotGrouping(FrappeTestCase):
+class TestSlotGrouping(UnitTestCase):
 	"""Grouping runs after conversion, so a schedule row's day is not the day the
 	learner sees it on."""
 

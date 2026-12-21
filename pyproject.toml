@@ -4,7 +4,7 @@ authors = [
     { name = "Frappe Technologies Pvt Ltd", email = "developers@frappe.io"}
 ]
 description = "Easy to use, open source, Learning Management System"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]
 dependencies = [
@@ -27,8 +27,8 @@ use_parentheses = true
 ensure_newline_before_comments = true
 indent = "\t"
 
-[deploy.dependencies.apt]
-packages = [
+[tool.frappe-cloud]
+apt-dependencies = [
     "libxml2-dev",
     "libxslt1-dev",
 ]
@@ -69,8 +69,8 @@ indent-style = "tab"
 docstring-code-format = true
 
 [tool.bench.frappe-dependencies]
-frappe = ">=15.121.0,<16.0.0"
-payments = ">=0.0.1,<16.0.0"
+frappe = ">=16.0.0,<17.0.0"
+payments = ">=0.0.1,<17.0.0"
 
 [tool.bench.assets]
 build_dir = "./frontend"

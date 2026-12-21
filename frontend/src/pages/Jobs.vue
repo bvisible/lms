@@ -1,13 +1,17 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="__('{0} {1} Jobs').format(jobCount.data ?? 0, activeTab)"
+		:title="
+			activeTab === 'Open'
+				? __('{0} Open Jobs').format(jobCount.data ?? 0)
+				: __('{0} Closed Jobs').format(jobCount.data ?? 0)
+		"
 		:rows="jobs.data || []"
-		:total-count="jobCount.data ?? 0"
+		:total-count="jobCount.data ?? null"
 		:loading="jobs.list.loading"
 		:has-next-page="jobs.hasNextPage"
 		v-model:page-length="pageLength"
-		empty-name="Job Openings"
+		:empty-name="__('Job Openings')"
 		empty-icon="lucide-briefcase"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
@@ -68,17 +72,20 @@
 				doctype="Country"
 				v-model="country"
 				:placeholder="__('Country')"
+				:aria-label="__('Country')"
 			/>
 			<Select
 				v-model="jobType"
 				:options="jobTypes"
 				:placeholder="__('Type')"
+				:aria-label="__('Type')"
 				@update:modelValue="updateJobs"
 			/>
 			<Select
 				v-model="workMode"
 				:options="workModes"
 				:placeholder="__('Work Mode')"
+				:aria-label="__('Work Mode')"
 				@update:modelValue="updateJobs"
 			/>
 		</template>
@@ -115,21 +122,22 @@ import ListPage from '@/components/Layouts/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 
 const user = inject('$user')
-const jobType = ref(null)
-const workMode = ref(null)
+const savedFilters = history.state?.jobFilters
+const jobType = ref(savedFilters?.type ?? null)
+const workMode = ref(savedFilters?.work_mode ?? null)
 const { brand } = sessionStore()
 const { settings } = useSettings()
-const searchQuery = ref('')
-const country = ref(null)
+const searchQuery = ref(savedFilters?.search ?? '')
+const country = ref(savedFilters?.country ?? null)
 const filters = ref({})
 const orFilters = ref({})
 const closedJobs = ref(0)
-const activeTab = ref('Open')
+const activeTab = ref(savedFilters?.status ?? 'Open')
 const readOnlyMode = window.read_only_mode
 
 onMounted(() => {
 	getClosedJobCount()
-	setFiltersFromURL()
+	if (!savedFilters) setFiltersFromURL()
 	updateJobs()
 })
 
@@ -158,7 +166,6 @@ const getClosedJobCount = () => {
 
 const jobCount = createResource({
 	url: 'lms.lms.api.get_job_opportunities_count',
-	cache: ['jobCount'],
 	makeParams() {
 		return {
 			filters: filters.value,
@@ -213,6 +220,13 @@ const updateJobs = () => {
 	})
 	jobs.reload()
 	jobCount.reload()
+	history.replaceState(
+		{
+			...history.state,
+			jobFilters: { ...filters.value, search: searchQuery.value },
+		},
+		''
+	)
 }
 
 const updateFilters = () => {
@@ -302,7 +316,7 @@ const tabs = computed(() => {
 		},
 	]
 
-	if (closedJobs.value) {
+	if (closedJobs.value || activeTab.value === 'Closed') {
 		tabsArray.push({
 			label: __('Closed'),
 			value: 'Closed',

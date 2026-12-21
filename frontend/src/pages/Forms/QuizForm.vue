@@ -112,14 +112,14 @@
 					:title="__('Name the quiz first')"
 					:description="
 						__(
-							'Fill in the title on the right. The quiz is created then, and questions can go in.'
+							'Fill in the title under Details. The quiz is created then, and questions can go in.'
 						)
 					"
 				/>
 
 				<Alert
 					v-else-if="showOpenEndedNotice"
-					class="mb-5"
+					class="manual-grading-alert mb-5"
 					theme="amber"
 					dismissible
 					:title="__('Manual grading')"
@@ -326,6 +326,16 @@
 						variant="outline"
 					/>
 					<BooleanSwitch
+						v-model="doc.enforce_fullscreen"
+						size="sm"
+						:label="__('Enforce Full Screen')"
+						:description="
+							__(
+								'Require full screen on the quiz page, not inside lessons or videos.'
+							)
+						"
+					/>
+					<BooleanSwitch
 						v-model="doc.enable_proctoring"
 						size="sm"
 						:label="__('Enable Proctoring')"
@@ -496,7 +506,7 @@ const deleteQuiz = () => {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					quizDetails.value.delete
+					return quizDetails.value.delete
 						.submit()
 						.then(() => {
 							toast.success(__('Quiz deleted successfully'))
@@ -505,7 +515,7 @@ const deleteQuiz = () => {
 						.catch((err) => {
 							toast.error(err.messages?.[0] || __('Could not delete the quiz'))
 						})
-					close()
+						.finally(close)
 				},
 			},
 		],
@@ -967,14 +977,16 @@ watch(hasOpenEnded, (present) => {
 watch(
 	() => quizDetails.value.doc?.enable_proctoring,
 	(enabled) => {
-		if (enabled && !quizDetails.value.doc.max_violations) {
-			quizDetails.value.doc.max_violations = 3
+		if (enabled) {
+			if (!quizDetails.value.doc.max_violations) {
+				quizDetails.value.doc.max_violations = 3
+			}
 		}
 	}
 )
 
 // Resolves to whether the quiz reached the server, which is what lets autosave re-arm.
-let saveInFlight = false
+let saveInFlight = null
 
 // One id for every save failure, so a quiz the server keeps rejecting says so once
 // rather than stacking a toast per attempt. A save that lands clears it.
@@ -983,11 +995,11 @@ const SAVE_FAILED_TOAST = 'quiz-save-failed'
 const submitQuiz = ({ notify = true } = {}) => {
 	// Nothing to save once the quiz is deleted, and no side effect may re-insert it.
 	if (!quizDetails.value.doc) return Promise.resolve(false)
+	if (saveInFlight) return saveInFlight
 	if (!canSave.value) return Promise.resolve(false)
 	validateTitle()
 	let saved = false
-	saveInFlight = true
-	return submitResource(
+	saveInFlight = submitResource(
 		quizDetails.value.setValue,
 		{
 			...quizDetails.value.doc,
@@ -1019,10 +1031,11 @@ const submitQuiz = ({ notify = true } = {}) => {
 	)
 		.then(() => saved)
 		.finally(() => {
-			saveInFlight = false
+			saveInFlight = null
 			// The doc is already replaced, so nothing is left to unmount these cards.
 			flushPendingCardOpens()
 		})
+	return saveInFlight
 }
 
 // One gate, canSave, because replacing the doc under an open card is the thing to avoid.
@@ -1109,3 +1122,11 @@ usePageMeta(() => {
 	}
 })
 </script>
+
+<style scoped>
+.manual-grading-alert > :deep([data-slot='dismiss']) {
+	top: 0.625rem;
+	right: auto;
+	inset-inline-end: 0.625rem;
+}
+</style>

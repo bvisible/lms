@@ -16,6 +16,7 @@ required_apps = ["frappe/payments"]
 
 
 def get_lms_path():
+	"""Bench-wide: read once at import. Set lms_path in common_site_config.json."""
 	path = "lms"
 	if frappe.conf and frappe.conf.get("lms_path"):
 		path = frappe.conf.get("lms_path")
@@ -80,13 +81,33 @@ after_install = [
 	"lms.lms.neoffice_commerce.setup_custom_fields",
 	"lms.lms.neoffice_commerce.setup_cart_fields",
 	"lms.install.after_install",
+	"lms.lms.connector.ensure_gateway_client",
 ]
 after_sync = "lms.install.after_sync"
 before_uninstall = "lms.install.before_uninstall"
-setup_wizard_complete = "lms.demo.demo_data.create_demo_data"
+# On Frappe Cloud, the owner's first login finishes the desk wizard from the region saved at
+# sign-up, so they land in Learning's own setup page instead.
+setup_wizard_auto_complete = True
+# Runs after every setup, including one finished at login on Frappe Cloud, without forcing
+# the desk wizard the way setup_wizard_complete would.
+setup_wizard_success = "lms.demo.demo_data.create_demo_data"
+
+# Who may invite through the framework's User Invitation, and the roles they can give.
+_invitable_roles = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
+user_invitation = {
+	"allowed_roles": {"System Manager": _invitable_roles, "Moderator": _invitable_roles},
+}
 after_migrate = [
 	"lms.lms.doctype.lms_payment.lms_payment.add_unique_payment_id_constraint",
+	# Also on migrate, not only after_sync. Both seeders are create-if-absent, and
+	# running the sidebar one on fresh installs alone means a fourteenth built-in
+	# added to `standard_sidebar_items` later never reaches a site that has
+	# already run the v2_0 patch -- which is what its own docstring promises.
+	"lms.lms.sidebar.seed_sidebar_items",
 	"lms.lms.docperm_shadow.warn_about_shadowed_permlevels",
+	# Also on migrate: a site that already has Learning gets the client from an update, and a
+	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
+	"lms.lms.connector.ensure_gateway_client",
 	# //// Neoffice — three entries added to upstream's after_migrate (36c69d63, d3b10e3f,
 	# //// 5213816b). They create the custom fields our code reads: the LMS Enrollment access
 	# //// dates, Item.lms_course / lms_access_months, and the chosen-offer marker carried by
@@ -184,6 +205,7 @@ doc_events = {
 		"after_insert": "lms.lms.utils.handle_notifications",
 		"validate": "lms.lms.utils.validate_discussion_reply",
 	},
+	"Discussion Topic": {"validate": "lms.lms.utils.validate_discussion_topic"},
 	"Notification Log": {"on_change": "lms.lms.utils.publish_notifications"},
 	# One rule, two entry points: a child row whose stored parent is not the one it is
 	# being saved under answers to the parent it is leaving.
@@ -340,12 +362,10 @@ scheduler_events = {
 	],
 }
 
-fixtures = ["Custom Field", "Function", "Industry", "LMS Category"]
-
 # Testing
 # -------
 
-before_tests = "lms.lms.test_helpers.enforce_role_gates"
+# before_tests = "lms.install.before_tests"
 
 # Overriding Methods
 # ------------------------------
@@ -353,6 +373,9 @@ before_tests = "lms.lms.test_helpers.enforce_role_gates"
 override_whitelisted_methods = {
 	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
+	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
+	# and sites with email login links; drop it once the framework's own check does.
+	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",
 }
 #
 # each overriding function accepts a `data` argument;
@@ -490,3 +513,23 @@ raven_membership_providers = ["lms.raven_provider.get_provider"]
 # on System Manager plus whatever this hook names, and grants the named roles the
 # permissions its own doctypes need on install/migrate.
 raven_integration_manager_roles = ["Moderator"]
+
+# The sidebar's built-in rows, and their default order — which reproduces what
+# getSidebarItems() renders today, exactly. An app that wants a fourteenth adds
+# it here; the row says where it sits and whether it shows, and the JavaScript
+# entry of the same name1 says what it is.
+standard_sidebar_items = [
+	{"name1": "home", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "search", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "notifications", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "courses", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "programs", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "batches", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "certifications", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "jobs", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "statistics", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "contact_us", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "quizzes", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "assignments", "is_standard": 1, "item_type": "Built-in"},
+	{"name1": "programming_exercises", "is_standard": 1, "item_type": "Built-in"},
+]

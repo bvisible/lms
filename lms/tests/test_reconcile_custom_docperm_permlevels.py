@@ -5,12 +5,12 @@ import io
 from contextlib import redirect_stdout
 
 import frappe
-from frappe.client import get as client_get
 from frappe.permissions import rights
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 from frappe.utils import cint
 
 from lms.lms.docperm_shadow import get_shadowed_permlevel_rows, warn_about_shadowed_permlevels
+from lms.lms.test_helpers import client_get
 from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile
 
 ASSIGNMENT_DOCTYPE = "LMS Assignment"
@@ -19,7 +19,7 @@ ASSIGNMENT_PERMLEVEL_ROLES = ("System Manager", "Moderator", "Course Creator", "
 TEST_MODERATOR_EMAIL = "reconcile-permlevels-test-moderator@example.com"
 
 
-class TestReconcileCustomDocPermPermlevels(FrappeTestCase):
+class TestReconcileCustomDocPermPermlevels(IntegrationTestCase):
 	"""lms.patches.v2_0.reconcile_custom_docperm_permlevels.reconcile() re-adds, to the
 	Custom DocPerm set of each doctype it is handed, the shipped permlevel > 0 DocPerm
 	rows that set has shadowed (frappe.model.meta.Meta.set_custom_permissions replaces a
@@ -42,7 +42,7 @@ class TestReconcileCustomDocPermPermlevels(FrappeTestCase):
 		self.custom_perm_baseline = set(frappe.get_all("Custom DocPerm", pluck="name"))
 
 	def tearDown(self):
-		# FrappeTestCase rolls the transaction back once per class, not per test, so
+		# IntegrationTestCase rolls the transaction back once per class, not per test, so
 		# a row written here is still there when the next test reads it. Restore the
 		# shared rows by hand, newest first.
 		frappe.set_user("Administrator")

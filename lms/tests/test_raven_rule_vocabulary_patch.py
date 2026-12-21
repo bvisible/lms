@@ -1,7 +1,7 @@
 import json
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from lms.patches.v2_0.migrate_raven_rule_vocabulary import execute, migrate_tree
 from lms.raven_provider import ProviderDataError, default_evaluator
@@ -32,7 +32,7 @@ CONVERTIBLE = [
 ]
 
 
-class TestRavenRuleVocabularyMigration(FrappeTestCase):
+class TestRavenRuleVocabularyMigration(UnitTestCase):
 	"""What the patch rewrites, and what it deliberately leaves where it is.
 
 	Schema-free: the conversion is a tree rewrite, and the doctype it reads on a
@@ -196,7 +196,7 @@ class TestRavenRuleVocabularyMigration(FrappeTestCase):
 				self.assertEqual(frappe.as_json(tree), once)
 
 
-class TestConvertedConditionsEvaluate(FrappeTestCase):
+class TestConvertedConditionsEvaluate(UnitTestCase):
 	"""The regression itself: a stored condition the provider refuses to evaluate.
 
 	Every one of these was savable on LMS v2.61-v2.62. On the current vocabulary
@@ -237,7 +237,7 @@ class TestConvertedConditionsEvaluate(FrappeTestCase):
 			default_evaluator({"rule_type": leaf["rule_type"], **leaf["config"]})
 
 
-class TestExecuteAgainstStoredMappings(FrappeTestCase):
+class TestExecuteAgainstStoredMappings(IntegrationTestCase):
 	"""The database half: `execute()` reading and writing `member_rules_json`.
 
 	Only runs where the doctype exists. It belongs to raven_integration, an
@@ -331,7 +331,7 @@ class TestExecuteAgainstStoredMappings(FrappeTestCase):
 		self.assertEqual(after_second.modified, after_first.modified)
 
 
-class TestMigrationWithoutRavenIntegration(FrappeTestCase):
+class TestMigrationWithoutRavenIntegration(UnitTestCase):
 	def test_execute_is_a_noop_when_the_mapping_doctype_is_absent(self):
 		if frappe.db.table_exists("Raven Channel Mapping"):
 			self.skipTest("raven_integration is installed on this site")

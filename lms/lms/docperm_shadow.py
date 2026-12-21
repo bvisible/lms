@@ -12,6 +12,7 @@ applying, so nothing raises and nothing is logged. This has to be looked for.
 
 import click
 import frappe
+from frappe.permissions import rights
 
 
 def get_module_list(app):
@@ -36,51 +37,47 @@ LMS_MANAGED_CUSTOM_DOCPERM_DOCTYPES = ("User", "Event", "Discussion Topic", "Dis
 
 
 def get_shadowed_permlevel_rows() -> dict[str, list[tuple[str, int]]]:
-	"""Return each LMS doctype whose Custom DocPerm rows have replaced its shipped
-	permissions, mapped to the (role, permlevel) rows that stopped applying."""
+	"""Return shipped (role, permlevel) grants missing from or narrowed by a custom set."""
 	candidates = _get_lms_doctypes()
 	if not candidates:
 		return {}
 
-	shadowed_doctypes = set(
-		frappe.get_all("Custom DocPerm", filters={"parent": ("in", candidates)}, pluck="parent")
+	custom_rows = frappe.get_all(
+		"Custom DocPerm",
+		filters={"parent": ("in", candidates)},
+		fields=["parent", "role", "permlevel", *rights],
+		limit_page_length=0,
 	)
-	if not shadowed_doctypes:
+	if not custom_rows:
 		return {}
+	custom_permissions = {}
+	for row in custom_rows:
+		custom_permissions.setdefault((row.parent, row.role, row.permlevel), []).append(row)
 
 	inert_rows = frappe.get_all(
 		"DocPerm",
 		filters={
-			"parent": ("in", shadowed_doctypes),
+			"parent": ("in", {row.parent for row in custom_rows}),
 			"parenttype": "DocType",
 			"permlevel": (">", 0),
 		},
-		fields=["parent", "role", "permlevel"],
+		fields=["parent", "role", "permlevel", *rights],
 		order_by="parent asc, permlevel asc, role asc",
+		limit_page_length=0,
 	)
 
 	# //// Neoffice — a shipped (role, permlevel) row that the Custom DocPerm set carries
-	# again is NOT inert: set_custom_permissions applies the custom copy. Upstream listed every
-	# shipped permlevel > 0 row of a customised doctype, so after the reconcile patches had
-	# copied them (lms/patches/v2_0/reconcile_custom_docperm_permlevels.py) the alert still
-	# fired on every migrate, for ever, and its own "stops reporting once the rows apply again"
-	# was never true (neoffice-maintenance#1963, #1843). Same coverage rule as the patch's
-	# add_missing_custom_docperm: a custom row for that (role, permlevel) exists. Remove when
-	# upstream filters the covered rows.
-	carried = {
-		(row.parent, row.role, row.permlevel)
-		for row in frappe.get_all(
-			"Custom DocPerm",
-			filters={"parent": ("in", shadowed_doctypes), "permlevel": (">", 0)},
-			fields=["parent", "role", "permlevel"],
-		)
-	}
-
+	# again is NOT inert: set_custom_permissions applies the custom copy. Our own filter for it
+	# (neoffice-maintenance#1963, #1843) is retired: upstream 16 skips the covered rows itself
+	# (_custom_rows_cover below), and still reports a custom row that narrows the shipped grant.
 	shadowed: dict[str, list[tuple[str, int]]] = {}
 	for row in inert_rows:
-		if (row.parent, row.role, row.permlevel) in carried:  # //// Neoffice — see above
+		custom = custom_permissions.get((row.parent, row.role, row.permlevel), [])
+		if _custom_rows_cover(row, custom):
 			continue
-		shadowed.setdefault(row.parent, []).append((row.role, row.permlevel))
+		pair = (row.role, row.permlevel)
+		if pair not in shadowed.setdefault(row.parent, []):
+			shadowed[row.parent].append(pair)
 	return shadowed
 
 
@@ -97,6 +94,12 @@ def warn_about_shadowed_permlevels() -> None:
 	)
 
 
+def _custom_rows_cover(shipped, custom_rows: list) -> bool:
+	"""Whether the Custom DocPerm rows replacing a shipped row still carry every grant it
+	made. Frappe ignores `if_owner` above permlevel 0, so it does not narrow these rows."""
+	return all(any(perm.get(ptype) for perm in custom_rows) for ptype in rights if shipped.get(ptype))
+
+
 def _get_lms_doctypes() -> set[str]:
 	# `istable` doctypes are skipped by set_custom_permissions, so a child table cannot be
 	# shadowed. Modules come from lms/modules.txt rather than a LIKE pattern: the app ships
@@ -111,9 +114,9 @@ def _get_lms_doctypes() -> set[str]:
 
 def _describe_shadow(shadowed: dict[str, list[tuple[str, int]]]) -> str:
 	lines = [
-		"These LMS doctypes carry Custom DocPerm rows, so the permissions LMS ships for them",
-		"are replaced at runtime and the field-level rows below no longer apply. Fields at those",
-		"permlevels become unreadable, and any value saved into them is silently reset.",
+		"These LMS doctypes carry Custom DocPerm rows that omit or narrow some shipped grants.",
+		"The role and permlevel pairs below have reduced access. Missing field-level read or",
+		"write grants can hide fields or reset submitted values; review the custom permission set.",
 		"",
 	]
 	for doctype, rows in shadowed.items():

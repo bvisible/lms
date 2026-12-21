@@ -51,6 +51,7 @@
 						:label="__('Save')"
 						icon="lucide-check"
 						variant="solid"
+						:loading="submissionDetails.save.loading"
 						@click="saveSubmission()"
 					/>
 				</ShortcutTooltip>
@@ -87,7 +88,7 @@
 				     sidebar reads as a page that failed to load. -->
 				<p
 					v-if="!submissionDetails.doc.result?.length"
-					class="px-5 text-base leading-6 text-ink-gray-5"
+					class="px-5 text-base leading-6 text-ink-gray-6"
 				>
 					{{ __('No questions were attempted in this submission.') }}
 				</p>
@@ -151,6 +152,7 @@
 								v-if="isOpenEnded"
 								v-model="row.marks"
 								type="number"
+								:aria-label="__('Marks for question {0}').format(index + 1)"
 								class="w-20"
 							/>
 							<span
@@ -159,7 +161,7 @@
 							>
 								{{ row.marks }}
 							</span>
-							<span class="text-sm text-ink-gray-5">
+							<span class="text-sm text-ink-gray-6">
 								/ {{ row.marks_out_of }}
 							</span>
 						</div>
@@ -188,7 +190,7 @@
 						<div class="truncate text-base text-ink-gray-8">
 							{{ submissionDetails.doc.member_name }}
 						</div>
-						<div class="mt-0.5 text-xs text-ink-gray-5">
+						<div class="mt-0.5 text-xs text-ink-gray-6">
 							{{ formatDate(submissionDetails.doc.creation) }}
 						</div>
 					</div>
@@ -197,7 +199,7 @@
 				<div class="border-t px-5 py-5">
 					<div class="flex gap-6">
 						<div>
-							<div class="mb-0.5 text-xs text-ink-gray-5">
+							<div class="mb-0.5 text-xs text-ink-gray-6">
 								{{ __('Score') }}
 							</div>
 							<div class="text-sm font-medium text-ink-gray-8">
@@ -206,7 +208,7 @@
 							</div>
 						</div>
 						<div>
-							<div class="mb-0.5 text-xs text-ink-gray-5">
+							<div class="mb-0.5 text-xs text-ink-gray-6">
 								{{ __('Percentage') }}
 							</div>
 							<div class="text-sm font-medium text-ink-gray-8">
@@ -214,7 +216,7 @@
 							</div>
 						</div>
 						<div v-if="submissionDetails.doc.violation_count">
-							<div class="mb-0.5 text-xs text-ink-gray-5">
+							<div class="mb-0.5 text-xs text-ink-gray-6">
 								{{ __('Violations') }}
 							</div>
 							<div class="text-sm font-medium text-ink-red-5">
@@ -279,9 +281,7 @@
 									"
 								/>
 								<div class="text-xs font-medium leading-5 text-ink-gray-7">
-									{{
-										violationEventLabels[entry.event_type] || entry.event_type
-									}}
+									{{ violationLabel(entry.event_type) }}
 								</div>
 								<div class="mt-0.5 flex items-center gap-1 text-xs leading-5">
 									<span
@@ -312,7 +312,7 @@
 									     reader, and swaps on open so the control still describes
 									     what it does. -->
 									<summary
-										class="w-fit cursor-pointer list-none text-xs text-ink-gray-5 underline underline-offset-2 hover:text-ink-gray-7 [&::-webkit-details-marker]:hidden"
+										class="w-fit cursor-pointer list-none text-xs text-ink-gray-6 underline underline-offset-2 hover:text-ink-gray-7 [&::-webkit-details-marker]:hidden"
 									>
 										{{ __('Snapshot') }}
 									</summary>
@@ -325,8 +325,7 @@
 											:src="safeUrl(entry.frame)"
 											:alt="
 												__('Camera at {0}').format(
-													violationEventLabels[entry.event_type] ||
-														entry.event_type
+													violationLabel(entry.event_type)
 												)
 											"
 											class="w-full rounded-4 border"
@@ -339,7 +338,7 @@
 						<!-- The count is stored on the submission but the events are
 						     sent separately, so a submission can be flagged with
 						     nothing to show: say so rather than leave it blank. -->
-						<p v-else class="text-xs leading-5 text-ink-gray-5">
+						<p v-else class="text-xs leading-5 text-ink-gray-6">
 							{{ __('No event details were recorded for this attempt.') }}
 						</p>
 					</div>
@@ -363,6 +362,7 @@ import {
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
+import { violationLabel } from '@/utils/proctoring'
 import PageHeader from '@/components/Layouts/PageHeader.vue'
 import PageBody from '@/components/Layouts/PageBody.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -432,14 +432,6 @@ const isOpenEnded = computed(() => !!openEndedCheck.data)
 // phone — so it is written once.
 const ownSubmissionNotice = __('You cannot grade your own submission.')
 
-const violationEventLabels = {
-	tab_switch: __('Tab switched'),
-	no_face: __('No face detected'),
-	multiple_faces: __('Multiple faces'),
-	focus_loss: __('Window focus lost'),
-	camera_disconnect: __('Camera disconnected'),
-}
-
 // The submission carries the member's id but not their picture, and the doc
 // lands after this page mounts, so the avatar is fetched once it does. Course
 // Creators and Batch Evaluators cannot read User, so it comes from the
@@ -467,23 +459,28 @@ const memberImage = computed(
 	() => memberImageResource.data?.[0]?.user_image || ''
 )
 
-const formatDate = (value) => {
-	if (!value) return ''
-	return new Date(value).toLocaleDateString(undefined, {
-		year: 'numeric',
-		month: 'short',
-		day: 'numeric',
-	})
-}
+// The page language, not the browser's, so dates follow the site language;
+// Latin digits like the rest of the UI.
+const dateLocale = () => document.documentElement.lang || undefined
+const formatDate = (value) =>
+	value
+		? new Date(value).toLocaleDateString(dateLocale(), {
+				year: 'numeric',
+				month: 'short',
+				day: 'numeric',
+				numberingSystem: 'latn',
+		  })
+		: ''
 
-const formatTime = (value) => {
-	if (!value) return ''
-	return new Date(value).toLocaleTimeString(undefined, {
-		hour: '2-digit',
-		minute: '2-digit',
-		second: '2-digit',
-	})
-}
+const formatTime = (value) =>
+	value
+		? new Date(value).toLocaleTimeString(dateLocale(), {
+				hour: '2-digit',
+				minute: '2-digit',
+				second: '2-digit',
+				numberingSystem: 'latn',
+		  })
+		: ''
 
 // Matches the `lg` breakpoint the sidebar itself switches on. useScreenSize()
 // reports mobile below 640px, which would leave the log expanded through the
@@ -530,6 +527,8 @@ const isOwnSubmission = computed(
 
 const saveSubmission = (opts = {}) => {
 	if (isOwnSubmission.value) return
+	// Silent autosaves still run so the unmount flush is never dropped.
+	if (!opts.silent && submissionDetails.save.loading) return
 	submissionDetails.save.submit(
 		{},
 		{

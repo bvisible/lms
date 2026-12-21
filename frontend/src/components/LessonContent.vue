@@ -2,7 +2,7 @@
 	<div
 		v-if="youtubeEmbedId(youtube)"
 		:key="youtubeEmbedId(youtube)"
-		class="not-prose my-5 overflow-hidden rounded-7 border border-outline-gray-2"
+		class="not-prose my-5 overflow-hidden rounded-7"
 	>
 		<div
 			class="video-player"
@@ -22,7 +22,7 @@
 			<div
 				v-if="youtubeEmbedId(getId(block))"
 				:key="youtubeEmbedId(getId(block))"
-				class="not-prose my-5 overflow-hidden rounded-7 border border-outline-gray-2"
+				class="not-prose my-5 overflow-hidden rounded-7"
 			>
 				<div
 					class="video-player"
@@ -57,7 +57,7 @@
 			<!-- //// Neoffice — the film has the width of the text above it (the lesson column is centred and capped, see `.neo-lesson-column` in Lesson.vue),
 			     with 24px above and below (as the images of the lesson and the clips of the manual) and rounded corners (Daniel, 10 October 2026: "align the two, film and text"). The pop-up
 			     (lessonVideoViewer.ts) is what enlarges it. Upstream now wraps the film in a bordered box (`my-5 rounded-7 border`);
-			     this branch keeps the look validated on 10 October instead. -->
+			     this branch keeps the look validated on 10 October instead. On 16 upstream drops the border and keeps the box. -->
 			<!-- //// Neoffice — the `style` attribute below is that look. -->
 			<video
 				:ref="guardMacroVideo"
@@ -73,10 +73,7 @@
 		</div>
 		<div v-else-if="block.includes('{{ PDF')">
 			<PdfBlock v-if="inlinePdf" :file="getId(block)" />
-			<div
-				v-else
-				class="not-prose my-5 overflow-hidden rounded-7 border border-outline-gray-2"
-			>
+			<div v-else class="not-prose my-5 overflow-hidden rounded-7">
 				<iframe
 					:src="safeUrl(getId(block))"
 					:title="__('PDF document')"
@@ -89,7 +86,7 @@
 		</div>
 		<div
 			v-else-if="block.includes('{{ Audio')"
-			class="not-prose my-5 overflow-hidden rounded-7 border border-outline-gray-2"
+			class="not-prose my-5 overflow-hidden rounded-7"
 		>
 			<audio
 				width="100%"
@@ -102,7 +99,7 @@
 		</div>
 		<div
 			v-else-if="block.includes('{{ Embed')"
-			class="not-prose my-5 overflow-hidden rounded-7 border border-outline-gray-2"
+			class="not-prose my-5 overflow-hidden rounded-7"
 		>
 			<iframe
 				width="100%"

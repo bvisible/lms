@@ -3,7 +3,7 @@ import sys
 import types
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from lms import raven_provider
 from lms.raven_provider import (
@@ -25,12 +25,12 @@ def _minimal_course():
 	).insert()
 
 
-class TestOptionalRavenIntegrationImport(FrappeTestCase):
+class TestOptionalRavenIntegrationImport(UnitTestCase):
 	"""lms.raven_provider must import on a bench without the optional raven_integration app.
 
 	Regression: a module-scope `from raven_integration.exceptions import ProviderDataError`
 	made every test module that touches the provider error out on import. Schema-free, so
-	FrappeTestCase (FrappeTestCase's record loader trips the Fiscal Year flake).
+	UnitTestCase (IntegrationTestCase's record loader trips the Fiscal Year flake).
 	"""
 
 	def test_imports_without_raven_integration(self):
@@ -59,7 +59,7 @@ class TestOptionalRavenIntegrationImport(FrappeTestCase):
 			module.default_evaluator({"rule_type": "No Such Rule"})
 
 
-class TestAllEnrolledIncludesBatchOnlyStudents(FrappeTestCase):
+class TestAllEnrolledIncludesBatchOnlyStudents(IntegrationTestCase):
 	"""'All Enrolled Students' must not drop students who only have a batch enrollment.
 
 	LMS Batch Enrollment mirrors itself into one LMS Enrollment per Batch Course row, so a
@@ -137,7 +137,7 @@ class TestAllEnrolledIncludesBatchOnlyStudents(FrappeTestCase):
 		self.assertIn(self.batch_only.name, self._matched("Paid"))
 
 
-class TestStudentsOfBatchesRule(FrappeTestCase):
+class TestStudentsOfBatchesRule(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -192,7 +192,7 @@ class TestStudentsOfBatchesRule(FrappeTestCase):
 		self.assertNotIn(self.out_of_batch.name, matched)
 
 
-class TestStudentsOfCoursesRule(FrappeTestCase):
+class TestStudentsOfCoursesRule(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -270,7 +270,7 @@ class TestStudentsOfCoursesRule(FrappeTestCase):
 		self.assertIn(self.in_course.name, matched)
 
 
-class TestPaymentFilter(FrappeTestCase):
+class TestPaymentFilter(IntegrationTestCase):
 	"""Paid / Free filters against real LMS Payment rows.
 
 	The other suites only ever assert that a payment-less enrollee is excluded from
@@ -381,11 +381,11 @@ class TestPaymentFilter(FrappeTestCase):
 			self.assertIn(user.name, matched)
 
 
-class TestBatchEnrollmentIndex(FrappeTestCase):
+class TestBatchEnrollmentIndex(UnitTestCase):
 	"""The (batch, member) index that TestRulePerformance's 200ms budget depends on.
 
-	Added by lms.patches.v2_0.add_batch_enrollment_index. Schema-only, so FrappeTestCase.
-	FrappeTestCase's test-record loader trips the Fiscal Year overlap flake here.
+	Added by lms.patches.v2_0.add_batch_enrollment_index. Schema-only, so UnitTestCase.
+	IntegrationTestCase's test-record loader trips the Fiscal Year overlap flake here.
 	"""
 
 	def test_batch_member_index_exists(self):
@@ -403,7 +403,7 @@ class TestBatchEnrollmentIndex(FrappeTestCase):
 		)
 
 
-class TestStudentScope(FrappeTestCase):
+class TestStudentScope(IntegrationTestCase):
 	"""The Student cascade's two ends: All, and Enrolled across both scopes."""
 
 	@classmethod
@@ -523,7 +523,7 @@ class TestStudentScope(FrappeTestCase):
 				default_evaluator({"rule_type": gone, "payment_filter": "Any"})
 
 
-class TestStaffRule(FrappeTestCase):
+class TestStaffRule(IntegrationTestCase):
 	"""Staff rule: three role choices and one tagging choice.
 
 	Course Creator, Evaluator and Moderator each name a Frappe role, which is
@@ -778,7 +778,7 @@ class TestStaffRule(FrappeTestCase):
 			self.assertIn(choice, message)
 
 
-class TestStaffScopedToABatch(FrappeTestCase):
+class TestStaffScopedToABatch(IntegrationTestCase):
 	"""The batch half of "Assigned on", which reads Course Instructor rows whose
 	parent is a batch, and the evaluator named on the batch's Batch Course rows.
 	"""
@@ -887,7 +887,7 @@ class TestStaffScopedToABatch(FrappeTestCase):
 		self.assertEqual(members, {self.instructor.name, "Administrator"})
 
 
-class TestTriggersFireAtAll(FrappeTestCase):
+class TestTriggersFireAtAll(UnitTestCase):
 	"""Every declared trigger must be a doctype whose save runs doc_events.
 
 	raven_integration dispatches from a wildcard doc_events handler, which frappe
@@ -917,11 +917,11 @@ class TestTriggersFireAtAll(FrappeTestCase):
 			self.assertIn(parent, TRIGGERS)
 
 
-class TestGetRavenSetup(FrappeTestCase):
+class TestGetRavenSetup(UnitTestCase):
 	"""Settings > Raven asks LMS, not raven_integration, whether raven_integration is
 	there. A method of an uninstalled app raises AppNotInstalledError, and the panel
 	that exists to say "install it" cannot render off an exception. Schema-free, so
-	FrappeTestCase.
+	UnitTestCase.
 	"""
 
 	def setUp(self):

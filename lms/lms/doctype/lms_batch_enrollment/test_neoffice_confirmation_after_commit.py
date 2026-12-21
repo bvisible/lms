@@ -1,74 +1,56 @@
-# //// Neoffice — added file (no upstream equivalent): the batch confirmation mail is queued after the commit, never
-# //// sent from inside the insert (see LMSBatchEnrollment.after_insert).
+# //// Neoffice — added file (no upstream equivalent): the batch confirmation mail never ends the caller's transaction
+# //// (a bulk enrolment enrols each member inside its own savepoint). On 16 upstream sends it from the insert, and our
+# //// frappe fork defers its immediate send to the caller's commit (neoffice-maintenance#2654).
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, nowdate
 
+from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
 from lms.lms.test_helpers import BaseTestUtils
-
-MODULE = "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment"
 
 
 class TestBatchConfirmationMailAfterCommit(BaseTestUtils):
-	"""Our frappe fork sends a mail at once, and that send commits. Sent from after_insert, the confirmation mail ended
-	the per-member savepoint of a bulk enrolment: the first student was enrolled and the request failed."""
-
 	def setUp(self):
 		super().setUp()
 		suffix = frappe.generate_hash(length=8)
-		self.staff = self._create_user(
-			f"batch-mail-staff-{suffix}@example.com",
-			"Mail",
-			"Staff",
-			["Moderator", "Course Creator", "Batch Evaluator"],
-			user_type="System User",
+		self._create_user(
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
 		)
+		self._create_evaluator()
+		course = self._create_course(title=f"Batch mail course {suffix}")
+		self.batch = self._create_batch(course.name, title=f"Batch mail {suffix}")
 		self.student = self._create_user(
 			f"batch-mail-student-{suffix}@example.com", "Mail", "Student", ["LMS Student"]
 		)
-		self.batch = frappe.get_doc(
-			{
-				"doctype": "LMS Batch",
-				"title": f"Batch mail {suffix}",
-				"start_date": add_days(nowdate(), 1),
-				"end_date": add_days(nowdate(), 10),
-				"start_time": "09:00:00",
-				"end_time": "11:00:00",
-				"timezone": "Europe/Zurich",
-				"description": "Batch for the confirmation mail test",
-				"batch_details": "Batch for the confirmation mail test",
-				"instructors": [{"instructor": self.staff.name}],
-			}
-		).insert()
 
-	def test_the_mail_is_queued_after_the_commit_not_sent_in_the_insert(self):
+	def test_the_mail_sent_from_the_insert_waits_for_the_commit(self):
+		"""A send forced out at once commits, and destroys the per-member savepoint of a bulk enrolment."""
+		real_send_mail = lms_batch_enrollment.send_mail
+
+		def send_mail_as_a_request_does(doc):
+			# under test frappe only queues the mail: in_test off takes the path a request takes
+			with patch.object(frappe, "in_test", False):
+				real_send_mail(doc)
+
 		with (
-			patch(f"{MODULE}.send_confirmation_email") as sent_now,
-			patch(f"{MODULE}.frappe.enqueue") as enqueue,
+			patch.dict(frappe.conf, {"mail_login": "dummy@example.com"}),
+			patch.object(lms_batch_enrollment, "send_mail", side_effect=send_mail_as_a_request_does),
+			patch.object(frappe.db, "commit") as commit,
 		):
-			frappe.set_user(self.staff.name)
-			enrollment = frappe.get_doc(
-				{"doctype": "LMS Batch Enrollment", "batch": self.batch.name, "member": self.student.name}
-			).insert()
+			enrollment = self._create_batch_enrollment(self.student.name, self.batch.name)
 
-		sent_now.assert_not_called()
-		enqueue.assert_any_call(
-			f"{MODULE}.send_confirmation_email_job", enrollment=enrollment.name, enqueue_after_commit=True
+		commit.assert_not_called()
+		self.assertTrue(
+			frappe.db.get_value("LMS Batch Enrollment", enrollment.name, "confirmation_email_sent")
 		)
 
-	def test_the_job_sends_the_mail_of_an_enrolment_that_was_kept(self):
-		with patch(f"{MODULE}.frappe.enqueue"):
-			frappe.set_user(self.staff.name)
-			enrollment = frappe.get_doc(
-				{"doctype": "LMS Batch Enrollment", "batch": self.batch.name, "member": self.student.name}
-			).insert()
+	def test_a_job_left_in_the_queue_by_version_15_still_sends(self):
+		with patch.object(lms_batch_enrollment, "send_mail"):
+			enrollment = self._create_batch_enrollment(self.student.name, self.batch.name)
 
-		from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import send_confirmation_email_job
-
-		with patch(f"{MODULE}.send_confirmation_email") as send:
-			send_confirmation_email_job(enrollment.name)
-			send_confirmation_email_job("an enrolment that was rolled back")
+		with patch.object(lms_batch_enrollment, "send_confirmation_email") as send:
+			lms_batch_enrollment.send_confirmation_email_job(enrollment.name)
+			lms_batch_enrollment.send_confirmation_email_job("an enrolment that was rolled back")
 
 		send.assert_called_once()
 		self.assertEqual(send.call_args.args[0].name, enrollment.name)

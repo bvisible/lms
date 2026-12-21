@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe import _
 
 ALLOWED_PATHS = [
 	"/api/method/ping",
@@ -19,6 +20,12 @@ ALLOWED_PATHS = [
 	# rate-limits it, so allowing the path here adds nothing a site has not turned on.
 	"/api/method/frappe.integrations.oauth2.register_client",
 	"/api/method/frappe.integrations.oauth2.revoke_token",
+	# ChatGPT and Claude reach the site's MCP server through the gateway, as the signed-in user.
+	# A request whose token has expired arrives as a guest. It has to get past this list to
+	# Frappe's 401, which tells the gateway to refresh the token; a refusal here is a 403.
+	# A user without desk access is offered the document tools only, not the tools that call
+	# methods, and those reads and writes are what frappe.client.* below already allows.
+	"/api/v2/mcp",
 	"/api/method/frappe.www.login.login_via_google",
 	"/api/method/frappe.www.login.login_via_github",
 	"/api/method/frappe.www.login.login_via_facebook",
@@ -56,6 +63,8 @@ ALLOWED_PATHS = [
 	"/api/method/frappe.desk.doctype.notification_log.notification_log.mark_as_read",
 	"/api/method/frappe.desk.doctype.notification_log.notification_log.mark_all_as_read",
 	"/api/method/frappe.sessions.clear",
+	# index.html loads every visitor's UI translations from here.
+	"/api/method/frappe.translate.get_boot_translations",
 ]
 
 
@@ -86,7 +95,7 @@ def authenticate():
 
 	if path in ALLOWED_PATHS:
 		return
-	frappe.throw(f"Access not allowed for this URL: {path}", frappe.PermissionError)
+	frappe.throw(_("Access not allowed for this URL: {0}").format(path), frappe.PermissionError)
 
 
 def api_v1_path(path):

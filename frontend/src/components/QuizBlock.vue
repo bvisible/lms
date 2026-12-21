@@ -21,6 +21,8 @@
 			</Button>
 		</div>
 		<Teleport to="body">
+			<!-- //// Neoffice — on 16 the quiz confirms Submit and Leave in a frappe-ui Dialog (z-50). The window sits on the same level
+			     (it was z-[60], which hid that dialog): the dialog is added to <body> after it, so it shows on top. -->
 			<div
 				v-if="isOpen"
 				ref="overlay"
@@ -28,7 +30,7 @@
 				role="dialog"
 				aria-modal="true"
 				:aria-label="quizTitle"
-				class="fixed inset-0 z-[60] flex outline-none sm:items-center sm:justify-center"
+				class="fixed inset-0 z-50 flex outline-none sm:items-center sm:justify-center"
 				@keydown.esc.stop.prevent="requestClose"
 			>
 				<div
@@ -53,7 +55,13 @@
 						</Button>
 					</div>
 					<div class="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-						<Quiz ref="quizRef" :quizName="quiz" :inWindow="true" />
+						<!-- //// Neoffice — isEmbeddedInLesson as upstream 16 passes it from a lesson: no enforced full screen there. -->
+						<Quiz
+							ref="quizRef"
+							:quizName="quiz"
+							:inWindow="true"
+							:isEmbeddedInLesson="true"
+						/>
 					</div>
 					<div
 						v-if="confirmLeave"

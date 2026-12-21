@@ -163,10 +163,8 @@ class TestSaveProgressEnrollmentLifecycle(BaseTestUtils):
 				"enabled": 1,
 			}
 		).insert(ignore_permissions=True)
-		# frappe v15 keeps the webhook list in frappe.cache; v16 moved it to client_cache.
-		cache = getattr(frappe, "client_cache", frappe.cache)
-		cache.delete_value("webhooks")
-		self.addCleanup(cache.delete_value, "webhooks")
+		frappe.client_cache.delete_value("webhooks")
+		self.addCleanup(frappe.client_cache.delete_value, "webhooks")
 
 		# Queueing a webhook also registers flush_webhook_execution_queue on
 		# frappe.db.after_commit. This test never commits, so both would outlive it and
@@ -391,3 +389,26 @@ class TestSaveProgressProgrammingExerciseGate(BaseTestUtils):
 		self._set_enforcement(1, passing=1)
 		self._submit("Passed")
 		self.assertTrue(self._completes_lesson())
+
+	def _mark_lesson_progress(self, user):
+		from lms.lms.api import mark_lesson_progress
+
+		frappe.set_user(user)
+		try:
+			return mark_lesson_progress(self.course.name, 1, 1)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_mark_lesson_progress_reports_a_declined_completion(self):
+		# The lesson page showed a green tick whenever this call succeeded, though
+		# save_progress writes nothing while the lesson's requirements are unmet.
+		self._set_enforcement(1)
+		self.assertFalse(self._mark_lesson_progress(self.student.email))
+
+	def test_mark_lesson_progress_reports_a_completed_lesson(self):
+		self._set_enforcement(0)
+		self.assertTrue(self._mark_lesson_progress(self.student.email))
+
+	def test_mark_lesson_progress_reports_nothing_done_without_enrollment(self):
+		self._set_enforcement(0)
+		self.assertFalse(self._mark_lesson_progress("Administrator"))

@@ -5,22 +5,22 @@
  * until something else re-rendered its component (neoffice-maintenance#1250: « Courses »,
  * « New Course », the tabs of the catalogue, while the page title already said « Cours »).
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { computed, createApp, defineComponent, h, nextTick } from 'vue'
 
-let landDictionary: ((data: Record<string, string>) => void) | undefined
-
-vi.mock('frappe-ui', () => ({
-	createResource: (opts: { transform: (data: Record<string, string>) => void }) => {
-		landDictionary = opts.transform
-		return {}
-	},
-}))
-
 describe('labels rendered before the dictionary lands', () => {
-	it('are translated once it lands, in a template and in a computed', async () => {
-		delete (window as { translatedMessages?: unknown }).translatedMessages
-		const { default: translationPlugin } = await import('@/translation')
+	it('are translated once it lands, in a template, a computed and translationsReady', async () => {
+		delete (window as any).translatedMessages
+		//// Neoffice — on 16 upstream's loader takes the dictionary from the request index.html starts
+		//// (window.lmsTranslations), not from a frappe-ui resource: the test holds that promise and lands it by hand.
+		let landDictionary: (data: Record<string, string>) => void = () => {}
+		;(window as any).lmsTranslations = new Promise((resolve) => {
+			landDictionary = resolve
+		})
+		const { default: translationPlugin, translationsReady } = await import(
+			'@/translation'
+		)
 
 		const Page = defineComponent({
 			setup() {
@@ -36,11 +36,15 @@ describe('labels rendered before the dictionary lands', () => {
 		app.use(translationPlugin)
 		app.mount(el)
 		expect(el.textContent).toBe('CoursesPublished')
+		expect(translationsReady.value).toBe(false)
 
-		landDictionary?.({ Courses: 'Cours', Published: 'Publié' })
+		landDictionary({ Courses: 'Cours', Published: 'Publié' })
+		await flushPromises()
 		await nextTick()
 
 		expect(el.textContent).toBe('CoursPublié')
+		expect(translationsReady.value).toBe(true) //// Neoffice — what the cockpit menu waits on
 		app.unmount()
+		delete (window as any).lmsTranslations
 	})
 })

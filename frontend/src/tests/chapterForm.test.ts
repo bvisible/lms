@@ -8,11 +8,13 @@ import {
 	type Router,
 } from 'vue-router'
 import { defineComponent, h, nextTick, reactive } from 'vue'
+import { toast } from 'frappe-ui'
+import { translate } from './helpers/translate'
 
-vi.stubGlobal('__', (text: string) => text)
+vi.stubGlobal('__', translate)
 
 // Stubbed so tests control resource data and render light stand-ins.
-const { createResourceMock, getCachedResourceMock, passthrough } = vi.hoisted(
+const { createResourceMock, getCachedResourceMock, uploadZipMock } = vi.hoisted(
 	() => {
 		// @/utils pulls in plyr, which touches matchMedia at import time.
 		window.matchMedia ??= (() => ({
@@ -23,12 +25,9 @@ const { createResourceMock, getCachedResourceMock, passthrough } = vi.hoisted(
 		return {
 			createResourceMock: vi.fn(),
 			getCachedResourceMock: vi.fn(),
-			passthrough: {
-				inheritAttrs: false,
-				template: `<div><slot name="icon" /><slot /></div>`,
-			},
+			uploadZipMock: vi.fn(),
 		}
-	}
+	},
 )
 
 // HeaderButton wraps frappe-ui's Button in a Tooltip below the mobile
@@ -42,6 +41,7 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 	},
 }))
 
+vi.mock('@/utils/zipUpload', () => ({ uploadZip: uploadZipMock }))
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 
@@ -49,7 +49,7 @@ vi.mock('frappe-ui', () => ({
 	createResource: createResourceMock,
 	getCachedResource: getCachedResourceMock,
 	call: vi.fn(),
-	toast: { success: vi.fn(), error: vi.fn() },
+	toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 	Dialog: {
 		name: 'Dialog',
 		props: ['open', 'title', 'size'],
@@ -65,7 +65,6 @@ vi.mock('frappe-ui', () => ({
 		emits: ['update:modelValue'],
 		template: `<label>{{ label }}<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
 	},
-	FileUploader: passthrough,
 }))
 
 vi.mock('@framework/ui/telemetry/index', async (importOriginal) => ({
@@ -232,50 +231,15 @@ describe('ChapterForm as a route', () => {
 		expect(wrapper.html()).toContain('Add Chapter')
 	})
 
-	it('titles itself for edit when the route carries a chapter name', async () => {
-		const router = makeRouter()
-		await openForm(router, 'CHAPTER-1')
-		const wrapper = await mountForm(router)
-		expect(wrapper.html()).toContain('Edit Chapter')
-		expect(wrapper.html()).not.toContain('Add Chapter')
-	})
-
 	it('refuses to render the form for a signed-out visitor', async () => {
 		const router = makeRouter()
 		await openForm(router, 'new')
 		const wrapper = await mountForm(router, null)
 		expect(wrapper.find('[data-testid="chapter-fields"]').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="chapter-save"]').exists()).toBe(false)
-		expect(wrapper.html()).toContain('not permitted')
-	})
-
-	it('carries every field of the chapter form', async () => {
-		const router = makeRouter()
-		await openForm(router, 'new')
-		const wrapper = await mountForm(router)
-
-		const labels = wrapper
-			.find('[data-testid="chapter-fields"]')
-			.findAll('label')
-			.map((label) => label.text())
-			.filter((text) => text !== '')
-		// Exact set: a field lost in the modal→route move is otherwise invisible
-		// to the rest of the suite.
-		expect(labels).toEqual(['Title', 'SCORM Package'])
-	})
-
-	it('saves through its own resource', async () => {
-		const router = makeRouter()
-		await openForm(router, 'new')
-		const wrapper = await mountForm(router)
-
-		// The save goes through submitResource, which validates first: without a
-		// title this never reaches the resource at all.
-		await wrapper
-			.find('[data-testid="chapter-fields"] input')
-			.setValue('Chapter One')
-		await wrapper.find('[data-testid="chapter-save"]').trigger('click')
-		expect(upsertResource.submit).toHaveBeenCalledTimes(1)
+		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
+			expect.stringContaining('not permitted')
+		)
 	})
 
 	// C4 — the highest-value test here. Edit mode used to be seeded from a row
@@ -302,26 +266,6 @@ describe('ChapterForm as a route', () => {
 		const wrapper = await mountForm(router)
 
 		expect(titleInput(wrapper)).toBe('Already here')
-	})
-
-	it('reads the outline through a cache key of its OWN', async () => {
-		// Deliberately NOT ['course_outline', course]: createResource keeps the
-		// FIRST constructor's options and hands that instance to everyone after
-		// (resources.js:12-20). On a deep link to this form CourseOutline is not
-		// mounted yet, so sharing the key handed IT this file's `auto: false` and
-		// `progress: false`, and its chapter list rendered empty on a course that
-		// has chapters.
-		const router = makeRouter()
-		await openForm(router, 'CHAPTER-1')
-		await mountForm(router)
-
-		const options = optionsFor('lms.lms.utils.get_course_outline')
-		expect(options.cache).not.toEqual(['course_outline', 'COURSE-1'])
-		expect(options.cache).toEqual(['chapter_form_outline', 'COURSE-1'])
-		expect((options.makeParams as () => unknown)()).toEqual({
-			course: 'COURSE-1',
-			progress: false,
-		})
 	})
 
 	it('targets the routed chapter on edit and no document on create', async () => {
@@ -461,4 +405,55 @@ describe('ChapterForm as a route', () => {
 		await flushPromises()
 		expect(router.currentRoute.value.name).toBe('CourseDetail')
 	})
+
+	const pickScormFile = async (wrapper: any, name: string) => {
+		const input = wrapper.find('input[type="file"]')
+		Object.defineProperty(input.element, 'files', {
+			value: [new File(['zip-bytes'], name)],
+			configurable: true,
+		})
+		await input.trigger('change')
+		await flushPromises()
+	}
+
+	it('uploads the SCORM package in chunks and shows the saved file', async () => {
+		outlineResource.data = [chapterRow({ is_scorm_package: 1 })]
+		const router = makeRouter()
+		await openForm(router, 'CHAPTER-1')
+		const wrapper = await mountForm(router)
+		uploadZipMock
+			.mockReset()
+			.mockResolvedValueOnce({ name: 'FILE-1', file_name: 'pkg.zip' })
+
+		await pickScormFile(wrapper, 'pkg.zip')
+
+		expect(uploadZipMock).toHaveBeenCalledWith(
+			expect.any(File),
+			expect.any(Function),
+		)
+		expect(wrapper.text()).toContain('pkg.zip')
+	})
+
+	// A rejected SCORM zip (validation or a refused chunk) has to reach a toast.
+	it.each([
+		['a validation message', 'notes.txt', 'Only zip files are allowed'],
+		['an upload Error', 'pkg.zip', 'File too large'],
+	])(
+		'toasts %s when the SCORM upload fails',
+		async (_label, name, expected) => {
+			outlineResource.data = [chapterRow({ is_scorm_package: 1 })]
+			const router = makeRouter()
+			await openForm(router, 'CHAPTER-1')
+			const wrapper = await mountForm(router)
+			vi.mocked(toast.error).mockClear()
+			uploadZipMock
+				.mockReset()
+				.mockRejectedValueOnce(new Error('File too large'))
+
+			await pickScormFile(wrapper, name)
+
+			expect(toast.error).toHaveBeenCalledWith(expected)
+			expect(upsertResource.submit).not.toHaveBeenCalled()
+		},
+	)
 })

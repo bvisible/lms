@@ -2,10 +2,10 @@
 # See license.txt
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 
-class TestSidebarItemSchema(FrappeTestCase):
+class TestSidebarItemSchema(IntegrationTestCase):
 	def test_the_row_carries_the_fields_the_sidebar_page_writes(self):
 		meta = frappe.get_meta("LMS Sidebar Item")
 		for fieldname in ("web_page", "title", "icon", "route"):
@@ -14,7 +14,7 @@ class TestSidebarItemSchema(FrappeTestCase):
 
 # Passing without completion gates nothing, so the settings never store it.
 # Added on fix/course-progress-enforcement (no PR yet).
-class TestPassingNeedsCompletion(FrappeTestCase):
+class TestPassingNeedsCompletion(IntegrationTestCase):
 	def test_turning_completion_off_turns_its_passing_off(self):
 		settings = frappe.get_single("LMS Settings")
 		settings.update(

@@ -1,12 +1,22 @@
 <template>
 	<div class="space-y-1.5">
-		<InputLabel
-			v-if="label"
-			:id="labelId"
-			:for-id="inputId"
-			:label="label ? __(label) : undefined"
-			:required="required"
-		/>
+		<div v-if="label" class="flex items-center gap-1">
+			<InputLabel
+				:id="labelId"
+				:for-id="inputId"
+				:label="label ? __(label) : undefined"
+				:required="required"
+			/>
+			<Tooltip :text="helpText">
+				<button
+					type="button"
+					class="inline-grid size-6 place-items-center rounded-4 text-ink-gray-6 hover:text-ink-gray-9"
+					:aria-label="__('Preview video information')"
+				>
+					<span class="lucide-info size-4" aria-hidden="true" />
+				</button>
+			</Tooltip>
+		</div>
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
 			<div
 				class="relative aspect-[750/422] w-full shrink-0 grid place-items-center overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-gray-2 sm:w-56"
@@ -32,7 +42,7 @@
 					class="flex flex-col items-center gap-1 px-3 text-center"
 				>
 					<span class="lucide-circle-check size-5 text-ink-green-5" />
-					<span class="text-xs text-ink-gray-5">
+					<span class="text-xs text-ink-gray-6">
 						{{ __("Saved. This format can't be previewed here.") }}
 					</span>
 				</div>
@@ -52,8 +62,10 @@
 				<div class="text-p-sm-medium text-ink-gray-7 truncate">
 					{{ fileName }}
 				</div>
-				<div class="flex items-center gap-2">
-					<FileUploader
+				<div
+					class="flex flex-col items-start gap-2 md:max-xl:flex-row md:max-xl:flex-wrap md:max-xl:items-center"
+				>
+					<ChunkedFileUploader
 						:fileTypes="['video/mp4', 'video/webm', 'video/ogg']"
 						:private="false"
 						:validateFile="validatePlayableVideo"
@@ -72,7 +84,7 @@
 								{{ uploading ? `${progress}%` : __('Replace') }}
 							</Button>
 						</template>
-					</FileUploader>
+					</ChunkedFileUploader>
 					<Button theme="red" variant="ghost" @click="update('')">
 						<template #prefix>
 							<span class="lucide-trash-2 size-4" />
@@ -80,13 +92,6 @@
 						{{ __('Remove') }}
 					</Button>
 				</div>
-				<p class="text-p-sm text-ink-gray-5">
-					{{
-						__(
-							'Uploaded video. Students see it on the course page. Remove it to use a YouTube link instead.'
-						)
-					}}
-				</p>
 			</div>
 
 			<div v-else class="min-w-0 space-y-2 sm:flex-1">
@@ -94,11 +99,12 @@
 					:id="inputId"
 					type="text"
 					v-model="urlInput"
+					dir="auto"
 					:aria-label="__('YouTube link')"
 					:placeholder="__('Paste a YouTube link')"
 					variant="outline"
 				/>
-				<FileUploader
+				<ChunkedFileUploader
 					:fileTypes="['video/*']"
 					:private="false"
 					@success="(file: { file_url: string }) => update(file.file_url)"
@@ -111,18 +117,7 @@
 							{{ uploading ? `${progress}%` : __('Upload video') }}
 						</Button>
 					</template>
-				</FileUploader>
-				<p class="text-p-sm text-ink-gray-5">
-					{{
-						preview.type === 'youtube'
-							? __(
-									'YouTube link added. Students see it embedded on the course page. Clear the field to upload a file instead.'
-							  )
-							: __(
-									'Paste a YouTube link, or upload a video file (MP4, WebM, or OGG) to show a preview on the course page.'
-							  )
-					}}
-				</p>
+				</ChunkedFileUploader>
 			</div>
 		</div>
 		<InputDescription
@@ -135,13 +130,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Button,
-	FileUploader,
-	FormControl,
-	UploadError,
-	toast,
-} from 'frappe-ui'
+import { Button, FormControl, Tooltip, UploadError, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import {
 	InputDescription,
 	InputError,
@@ -239,6 +229,22 @@ const preview = computed(() => getVideoPreview(props.modelValue))
 const isUploadedVideo = computed<boolean>(() => {
 	const v = props.modelValue || ''
 	return v.startsWith('/files/') || v.startsWith('/private/files/')
+})
+
+const helpText = computed(() => {
+	if (isUploadedVideo.value) {
+		return __(
+			'Uploaded video. Students see it on the course page. Remove it to use a YouTube link instead.'
+		)
+	}
+	if (preview.value.type === 'youtube') {
+		return __(
+			'YouTube link added. Students see it embedded on the course page. Clear the field to upload a file instead.'
+		)
+	}
+	return __(
+		'Paste a YouTube link, or upload a video file (MP4, WebM, or OGG) to show a preview on the course page.'
+	)
 })
 
 // Reset the in-browser playback error whenever the source changes.

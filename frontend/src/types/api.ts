@@ -1,3 +1,4 @@
+import type { CloudContext } from '@frappe/cloud-sdk'
 import type { Ref } from 'vue'
 import type { LMSCourse } from './lms/LMSCourse'
 import type { LMSBatch } from './lms/LMSBatch'
@@ -18,7 +19,10 @@ export interface Resource<T = unknown> {
 	submit(params?: unknown, opts?: unknown): Promise<T>
 	update(opts: unknown): void
 	setData(data: T): void
-	setValue: { submit(values: unknown, opts?: unknown): Promise<T> }
+	setValue: {
+		submit(values: unknown, opts?: unknown): Promise<T>
+		loading: boolean
+	}
 }
 
 export interface UserInfo {
@@ -32,6 +36,8 @@ export interface UserInfo {
 	open_to?: 'Work' | 'Hiring' | string
 }
 
+export type DoctypePermissionType = 'read' | 'write' | 'create' | 'delete'
+
 export interface SessionUser {
 	data?: UserInfo & {
 		is_moderator?: boolean
@@ -39,6 +45,11 @@ export interface SessionUser {
 		is_evaluator?: boolean
 		is_student?: boolean
 		is_system_manager?: boolean
+		is_fc_site?: boolean
+		cloud_settings?: CloudContext
+		roles?: string[]
+		has_lms_role?: boolean
+		permissions?: Record<string, Record<DoctypePermissionType, 0 | 1>>
 	}
 }
 

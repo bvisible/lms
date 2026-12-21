@@ -3,6 +3,8 @@
 		:target="target"
 		:refusal="refusal"
 		:loading="loadingBatch"
+		:failed="!batch.data && Boolean(batch.error)"
+		@retry="batch.reload().catch(() => {})"
 		@close="close"
 		@enrolled="onEnrolled"
 	/>
@@ -10,9 +12,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { getCachedListResource, getCachedResource } from 'frappe-ui'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
-import { seesOnboarding } from '@/utils/onboarding'
+import { getCachedResource } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
 import { paidKindForBatch } from '@/components/Enrollment/enrollment'
@@ -21,7 +21,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import type { BulkEnrollResult, EnrollTarget, SessionUser } from '@/types'
+import type { EnrollTarget, SessionUser } from '@/types'
 
 const props = defineProps<{
 	batchName: string
@@ -31,7 +31,6 @@ const user = inject<SessionUser>('$user')!
 const route = useRoute()
 const readOnlyMode = (window as Window & { read_only_mode?: boolean })
 	.read_only_mode
-const { updateOnboardingStep } = useOnboarding('learning')
 const batch = useBatchDetails(() => props.batchName)
 
 const { close } = useFormRoute(
@@ -78,17 +77,16 @@ const reloadBatchDetails = inject<(() => void) | null>(
 	null
 )
 
-// Both live on the dashboard tab behind this form. Null on a deep link, where
-// that tab was never mounted — correct, since each fetches on mount.
+// The student list and the counts live on the dashboard tab behind this form.
+// Null on a deep link, where that tab was never mounted — correct, since each
+// fetches on mount.
 const reloadDashboard = () => {
-	getCachedListResource(['batchStudents', props.batchName])?.reload()
-	getCachedResource(['batch_student_count', props.batchName])?.reload()
+	getCachedResource(['batchDashboardStudents', props.batchName])?.reload()
+	getCachedResource(['batchDashboardStats', props.batchName])?.reload()
 	reloadBatchDetails?.()
 }
 
-const onEnrolled = (result: BulkEnrollResult) => {
+const onEnrolled = () => {
 	reloadDashboard()
-	if (!result.added.length) return
-	if (seesOnboarding(user.data)) updateOnboardingStep('add_batch_student')
 }
 </script>

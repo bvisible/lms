@@ -1,27 +1,24 @@
 # Copyright (c) 2026, FOSS United and Contributors
 # See license.txt
 
-import inspect
 from unittest.mock import patch
 
 import frappe
 from frappe.search.sqlite_search import SQLiteSearch
 from frappe.search.sqlite_search import build_index as framework_build_index
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 from lms.install import build_search_index
 from lms.sqlite import LearningSearch
 
 
-class TestSearchIndexBuild(FrappeTestCase):
+class TestSearchIndexBuild(UnitTestCase):
 	"""Frappe builds, resumes and schedules the Learning index itself (issue #2859)."""
 
 	def test_frappe_can_build_and_resume_the_index(self):
 		# Frappe passes is_continuation on every build; an override without it raised TypeError.
 		framework_build_index(LearningSearch, force=True)
-		# frappe v15's build_index takes no is_continuation and never resumes.
-		if "is_continuation" in inspect.signature(framework_build_index).parameters:
-			framework_build_index(LearningSearch, force=True, is_continuation=True)
+		framework_build_index(LearningSearch, force=True, is_continuation=True)
 
 		self.assertTrue(LearningSearch().index_exists())
 

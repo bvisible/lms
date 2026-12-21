@@ -2,12 +2,12 @@
 # See license.txt
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import on_doctype_update
 
 
-class UnitTestLMSVideoWatchDuration(FrappeTestCase):
+class UnitTestLMSVideoWatchDuration(UnitTestCase):
 	"""Schema-level tests for LMS Video Watch Duration (no fixtures required)."""
 
 	def test_on_doctype_update_creates_index(self):

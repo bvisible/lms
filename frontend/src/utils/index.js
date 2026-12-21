@@ -1,4 +1,5 @@
 import { call, toast } from 'frappe-ui'
+import { audioUploadExtensions } from '@/utils/audio'
 import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 import { Quiz } from '@/utils/quiz'
 import { Program } from '@/utils/program'
@@ -7,6 +8,8 @@ import { Upload } from '@/utils/upload'
 import { Markdown } from '@/utils/markdownParser'
 import { useSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/user'
+import router from '@/router'
+import { pushSettingsHash } from '@/composables/useSettingsHash'
 import { Heading } from '@/utils/heading'
 import { UnknownBlock } from '@/utils/unknownBlock'
 import Paragraph from '@editorjs/paragraph'
@@ -23,12 +26,13 @@ import {
 } from '@/utils/blockTunes/clipboardTunes'
 import dayjs from '@/utils/dayjs'
 import { SafeEmbed } from '@/utils/safeEmbed'
-import SimpleImage from '@editorjs/simple-image'
+import LessonImage from '@/utils/lessonImage'
 import Table from '@editorjs/table'
 // //// Neoffice — le bloc « Vidéo protégée » (Infomaniak VOD).
 import { SecureVideoBlock } from '@/utils/secureVideoBlock'
 import DOMPurify from 'dompurify'
 import { decodeEntities } from './inertHtml'
+import { escapeHTML } from '@/utils/format'
 
 const readOnlyMode = window.read_only_mode
 
@@ -47,12 +51,7 @@ export function formatTime(timeString) {
 	if (!timeString) return ''
 	const [hour, minute] = timeString.split(':').map(Number)
 	const dummyDate = new Date(0, 0, 0, hour, minute)
-	const formattedTime = new Intl.DateTimeFormat('en-US', {
-		hour: 'numeric',
-		minute: 'numeric',
-		hour12: true,
-	}).format(dummyDate)
-	return formattedTime
+	return dayjs(dummyDate).format('h:mm A')
 }
 
 export function formatNumber(number) {
@@ -135,6 +134,10 @@ const INLINE_TOOLBAR_ORDER = [
 	'strikeThrough',
 ]
 
+// The embed tool parses these html strings, so a translated title is escaped
+// before it goes inside an attribute.
+const frameTitle = (label) => `title="${escapeHTML(label)}"`
+
 export function getEditorTools(
 	isInstructorEditor = false,
 	uploadContext = {},
@@ -152,7 +155,7 @@ export function getEditorTools(
 			// sanitizer then strips). Headings take the same toolbar as text.
 			inlineToolbar: INLINE_TOOLBAR_ORDER,
 			config: {
-				placeholder: 'Header',
+				placeholder: __('Header'),
 			},
 		},
 		list: {
@@ -193,7 +196,7 @@ export function getEditorTools(
 			class: Markdown,
 			inlineToolbar: INLINE_TOOLBAR_ORDER,
 		},
-		image: SimpleImage,
+		image: LessonImage,
 		stub: {
 			class: UnknownBlock,
 		},
@@ -250,7 +253,9 @@ export function getEditorTools(
 						regex: /^https:\/\/customer-[a-z0-9]+\.cloudflarestream\.com\/([a-f0-9]{32})\/watch$/,
 						embedUrl:
 							'https://iframe.videodelivery.net/<%= remote_id %>',
-						html: `<iframe style="width:100%; height: ${
+						html: `<iframe ${frameTitle(
+							__('Cloudflare Stream embed')
+						)} style="width:100%; height: ${
 							window.innerWidth < 640 ? '15rem' : '30rem'
 						};" frameborder="0" allowfullscreen></iframe>`,
 					},
@@ -258,7 +263,9 @@ export function getEditorTools(
 						regex: /^https:\/\/(?:iframe\.mediadelivery\.net|video\.bunnycdn\.com|player\.mediadelivery\.net)\/play\/([a-zA-Z0-9]+\/[a-zA-Z0-9-]+)$/,
 						embedUrl:
 							'https://player.mediadelivery.net/embed/<%= remote_id %>',
-						html: `<iframe style="width:100%; height: ${
+						html: `<iframe ${frameTitle(
+							__('Bunny Stream embed')
+						)} style="width:100%; height: ${
 							window.innerWidth < 640 ? '15rem' : '30rem'
 						};" frameborder="0" allowfullscreen></iframe>`,
 					},
@@ -267,7 +274,9 @@ export function getEditorTools(
 						regex: /^(?:http[s]?:\/\/)?(?:www.)?aparat\.com\/v\/([^\/\?\&]+)\/?$/,
 						embedUrl:
 							'https://www.aparat.com/video/video/embed/videohash/<%= remote_id %>/vt/frame',
-						html: `<iframe style="margin: 0 auto; width: 100%; height: ${
+						html: `<iframe ${frameTitle(
+							__('Aparat embed')
+						)} style="margin: 0 auto; width: 100%; height: ${
 							window.innerWidth < 640 ? '15rem' : '30rem'
 						};" frameborder="0" scrolling="no" allowtransparency="true"></iframe>`,
 					},
@@ -276,7 +285,9 @@ export function getEditorTools(
 						regex: /^https:\/\/docs\.google\.com\/presentation\/d\/([A-Za-z0-9_-]+)\/pub$/,
 						embedUrl:
 							'https://docs.google.com/presentation/d/<%= remote_id %>/embed',
-						html: `<iframe style='width: 100%; height: ${
+						html: `<iframe ${frameTitle(
+							__('Google Slides embed')
+						)} style='width: 100%; height: ${
 							window.innerWidth < 640 ? '15rem' : '30rem'
 						}; border: 1px solid var(--outline-gray-2); border-radius: 12px; margin: 1rem 0' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
@@ -284,7 +295,9 @@ export function getEditorTools(
 						regex: /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)\/view(\?.+)?$/,
 						embedUrl:
 							'https://drive.google.com/file/d/<%= remote_id %>/preview',
-						html: `<iframe style='width: 100%; height: ${
+						html: `<iframe ${frameTitle(
+							__('Google Drive embed')
+						)} style='width: 100%; height: ${
 							window.innerWidth < 640 ? '15rem' : '30rem'
 						}; border: 1px solid var(--outline-gray-2); border-radius: 12px;' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
@@ -292,25 +305,33 @@ export function getEditorTools(
 						regex: /^https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)\/edit(\?.+)?$/,
 						embedUrl:
 							'https://docs.google.com/document/d/<%= remote_id %>/preview',
-						html: "<iframe style='width: 100%; height: 40rem; border: 1px solid var(--outline-gray-2); border-radius: 12px;' frameborder='0' allowfullscreen='true'></iframe>",
+						html: `<iframe ${frameTitle(
+							__('Google Docs embed')
+						)} style='width: 100%; height: 40rem; border: 1px solid var(--outline-gray-2); border-radius: 12px;' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
 					sheetsPublic: {
 						regex: /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]+)\/edit(\?.+)?$/,
 						embedUrl:
 							'https://docs.google.com/spreadsheets/d/<%= remote_id %>/preview',
-						html: "<iframe style='width: 100%; height: 40rem; border: 1px solid var(--outline-gray-2); border-radius: 12px;' frameborder='0' allowfullscreen='true'></iframe>",
+						html: `<iframe ${frameTitle(
+							__('Google Sheets embed')
+						)} style='width: 100%; height: 40rem; border: 1px solid var(--outline-gray-2); border-radius: 12px;' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
 					slidesPublic: {
 						regex: /^https:\/\/docs\.google\.com\/presentation\/d\/([A-Za-z0-9_-]+)\/edit(\?.+)?$/,
 						embedUrl:
 							'https://docs.google.com/presentation/d/<%= remote_id %>/embed',
-						html: "<iframe style='width: 100%; height: 30rem; border: 1px solid var(--outline-gray-2); border-radius: 12px; margin: 1rem 0;' frameborder='0' allowfullscreen='true'></iframe>",
+						html: `<iframe ${frameTitle(
+							__('Google Slides embed')
+						)} style='width: 100%; height: 30rem; border: 1px solid var(--outline-gray-2); border-radius: 12px; margin: 1rem 0;' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
 					codesandbox: {
 						regex: /^https:\/\/codesandbox\.io\/(?:(?:p\/(?:sandbox|devbox)\/)|(?:embed\/)|(?:s\/))?([A-Za-z0-9_-]+)(?:[\/\?].*)?$/,
 						embedUrl:
 							'https://codesandbox.io/embed/<%= remote_id %>?view=editor+%2B+preview&module=%2Findex.html',
-						html: "<iframe style='width: 100%; height: 500px; border: 0; border-radius: 4px; overflow: hidden;' sandbox='allow-modals allow-forms allow-popups allow-scripts allow-same-origin' frameborder='0' allowfullscreen='true'></iframe>",
+						html: `<iframe ${frameTitle(
+							__('CodeSandbox embed')
+						)} style='width: 100%; height: 500px; border: 0; border-radius: 4px; overflow: hidden;' sandbox='allow-modals allow-forms allow-popups allow-scripts allow-same-origin' frameborder='0' allowfullscreen='true'></iframe>`,
 					},
 				},
 			},
@@ -717,6 +738,8 @@ export function singularize(word) {
 	)
 }
 
+export const assignmentVideoExtensions = ['mp4', 'mov']
+
 export const validateFile = async (
 	file,
 	showToast = true,
@@ -737,6 +760,24 @@ export const validateFile = async (
 		)
 	} else if (fileType == 'zip' && extension != 'zip') {
 		return error(__('Only ZIP files are allowed.'))
+	} else if (
+		fileType == 'audio' &&
+		!audioUploadExtensions.includes(extension)
+	) {
+		return error(
+			__('Upload an audio file: {0}.').format(
+				audioUploadExtensions.join(', ')
+			)
+		)
+	} else if (
+		fileType === 'assignment-video' &&
+		!assignmentVideoExtensions.includes(extension)
+	) {
+		return error(
+			__('Upload a video file: {0}.').format(
+				assignmentVideoExtensions.join(', ')
+			)
+		)
 	} else if (
 		['image', 'video'].includes(fileType) &&
 		!file.type.startsWith(`${fileType}/`)
@@ -845,7 +886,20 @@ export const canCreateCourse = () => {
 // EditorJS/frappe-ui import chain. Re-exported here for existing callers.
 export { enablePlyr } from './plyr'
 
+// Enter and the Create button both reach this; a second call for the same name
+// while the first is in flight shares it instead of inserting a duplicate.
+const creatingCategories = new Map()
+
 export const createLMSCategory = (name) => {
+	if (creatingCategories.has(name)) return creatingCategories.get(name)
+	const creating = insertCategory(name).finally(() =>
+		creatingCategories.delete(name)
+	)
+	creatingCategories.set(name, creating)
+	return creating
+}
+
+const insertCategory = (name) => {
 	return call('frappe.client.insert', {
 		doc: {
 			doctype: 'LMS Category',
@@ -870,7 +924,10 @@ export const createLMSCategory = (name) => {
 // arrived. Say so instead, and leave the form where it is.
 // Returns whether Settings actually opened, so a caller that closes itself
 // separately can stay put when it did not.
-export const openSettings = (category, close = null) => {
+// Takes the tab's slug, not its label, since renaming a label must not break
+// callers. Returns whether Settings actually opened, so a caller that closes
+// itself separately can stay put when it did not.
+export const openSettings = (slug, close = null, field = null) => {
 	const settingsStore = useSettings()
 	if (!settingsStore.isSettingsMounted) {
 		toast.error(__('Settings is only available on a larger screen.'))
@@ -879,8 +936,8 @@ export const openSettings = (category, close = null) => {
 	if (close) {
 		close()
 	}
-	settingsStore.activeTab = category
-	settingsStore.isSettingsOpen = true
+	settingsStore.focusField = field
+	pushSettingsHash(router, slug)
 	return true
 }
 

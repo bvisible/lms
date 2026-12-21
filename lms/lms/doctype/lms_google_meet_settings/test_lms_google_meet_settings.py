@@ -2,10 +2,10 @@
 # See license.txt
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 
-class UnitTestLMSGoogleMeetSettings(FrappeTestCase):
+class UnitTestLMSGoogleMeetSettings(UnitTestCase):
 	"""
 	Unit tests for LMSGoogleMeetSettings.
 	Use this class for testing individual functions and methods.

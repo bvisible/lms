@@ -16,7 +16,7 @@
 				size="sm"
 				:label="__('Enabled')"
 				:model-value="enabled"
-				:disabled="locked"
+				:disabled="locked || setEnabled.loading"
 				@update:model-value="toggleEnabled"
 			/>
 			<Button
@@ -125,7 +125,7 @@ import {
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
-import SettingsLayout from '@/components/Layouts/SettingsLayout.vue'
+import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
 import RuleConditions from './RuleConditions.vue'
 import MassRemovalConfirmDialog from './MassRemovalConfirmDialog.vue'
@@ -216,6 +216,7 @@ const setEnabled = createResource({
 })
 
 function toggleEnabled(): void {
+	if (setEnabled.loading) return
 	setEnabled.submit({ name: props.name, enabled: !enabled.value })
 }
 </script>

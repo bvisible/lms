@@ -1,5 +1,4 @@
 import json
-import re
 import unittest  # //// Neoffice — for skip_on_frappe_v15 below
 
 # //// Neoffice — contextmanager import is used by guards_enforced() below too (fcd22f0f "test(security): prove the only_for guards on any frappe, not just ours")
@@ -8,7 +7,8 @@ from unittest.mock import patch
 
 import frappe
 from frappe.cache_manager import user_cache_keys
-from frappe.tests.utils import FrappeTestCase
+from frappe.client import get as frappe_client_get
+from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 from frappe.utils.html_utils import sanitize_html
 
@@ -16,43 +16,6 @@ from lms.lms.course_import_export import get_assessment_map
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.lesson_assessments import ASSESSMENT_BLOCK_KEYS
-
-
-def compact_styles(html: str) -> str:
-	"""Inline styles written the same way whichever sanitiser stored them.
-
-	nh3 (frappe v16) writes `color:red`, bleach (frappe v15) writes `color: red;`.
-	"""
-	return re.sub(
-		r'style="([^"]*)"',
-		lambda m: 'style="' + re.sub(r"\s*([:;])\s*", r"\1", m.group(1)).rstrip(";") + '"',
-		html,
-	)
-
-
-def enforce_role_gates():
-	"""Make `frappe.only_for` check roles for the whole test run.
-
-	frappe v15's `only_for` returns early whenever `flags.in_test` is set, so an
-	endpoint's role gate never fires under the test runner, though every request
-	is gated. The real check runs here with only that flag lowered around it, as
-	it does on v16. Runs as the before_tests hook.
-	"""
-	only_for = frappe.only_for
-	if getattr(only_for, "enforces_role_gates", False):
-		return
-
-	def checked_only_for(*args, **kwargs):
-		in_test = frappe.flags.in_test
-		frappe.flags.in_test = False
-		try:
-			return only_for(*args, **kwargs)
-		finally:
-			frappe.flags.in_test = in_test
-
-	checked_only_for.enforces_role_gates = True
-	frappe.only_for = checked_only_for
-
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
 # (frappe/model/document.py, get_document_cache_key).
@@ -111,6 +74,12 @@ def released_sanitize_html(html, *args, always_sanitize=False, **kwargs):
 	return sanitize_html(html, *args, always_sanitize=always_sanitize, **kwargs)
 
 
+def client_get(doctype, name):
+	"""frappe.client.get as develop serves it, nulls dropped (frappe 9e687317a7). v16 pads
+	a field apply_fieldlevel_read_permissions stripped back in as None."""
+	return {key: value for key, value in frappe_client_get(doctype, name).items() if value is not None}
+
+
 @contextmanager
 def released_frappe_sanitizer():
 	with (
@@ -131,7 +100,7 @@ def skip_on_frappe_v15(reason):
 	return unittest.skipIf(FRAPPE_MAJOR < 16, f"frappe v15: {reason}")
 
 
-class BaseTestUtils(FrappeTestCase):
+class BaseTestUtils(IntegrationTestCase):
 	"""
 	Base class with helper methods for creating test data.
 	Subclasses should call super().setUp() and super().tearDown().
