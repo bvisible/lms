@@ -1,0 +1,1 @@
+import{J as e,N as t,Nt as n,O as r,Vt as i,_t as a,b as o,nn as s,v as c}from"./vue.runtime.esm-bundler-DPfwysLd.js";import{l}from"./Button-D5icZHhT.js";t(),a(),i();var u=r({__name:`LoadingIndicator`,props:{scale:{default:100}},setup(t){let r=t,i=c(()=>r.scale===100?void 0:{scale:`${r.scale}%`});return(t,r)=>(e(),o(n(l),{style:s(i.value)},null,8,[`style`]))}});export{u as t};

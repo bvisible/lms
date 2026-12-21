@@ -1,0 +1,1 @@
+var e=()=>document.documentElement.dir===`rtl`,t=()=>e()?`rtl`:`ltr`,n=()=>e()?`left`:`right`,r=()=>e()?`right`:`left`;export{t as i,r as n,e as r,n as t};

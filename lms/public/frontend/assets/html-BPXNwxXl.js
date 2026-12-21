@@ -1,0 +1,4 @@
+var e=Symbol(`fieldBox`),t=new Set(`ADDRESS.ARTICLE.BLOCKQUOTE.DD.DIV.DL.DT.FIGCAPTION.FIGURE.FOOTER.H1.H2.H3.H4.H5.H6.HEADER.HR.LI.OL.P.PRE.SECTION.TABLE.TR.UL`.split(`.`));function n(e){if(!e)return``;let t=new DOMParser().parseFromString(e,`text/html`).body;return r(t).replace(/[ \t ]*\n[ \t ]*/g,`
+`).replace(/\n{2,}/g,`
+`).trim()}function r(e){if(e.nodeType===Node.TEXT_NODE)return e.textContent??``;if(!(e instanceof Element))return``;if(e.tagName===`BR`)return`
+`;let n=[...e.childNodes].map(r).join(``);return e.tagName===`TD`||e.tagName===`TH`?`${n} `:t.has(e.tagName)?`\n${n}\n`:n}function i(e){if(!e)return!0;let t=new DOMParser().parseFromString(e,`text/html`);return!t.querySelector(`img, video, iframe, embed, object`)&&(t.body.textContent??``).trim().length===0}export{i as n,e as r,n as t};
