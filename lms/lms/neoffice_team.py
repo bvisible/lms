@@ -15,6 +15,7 @@ the token it already signs for the entry (``purpose`` ``lms-team``, the secret o
 """
 
 import frappe
+from frappe.query_builder.functions import Count
 from frappe.rate_limiter import rate_limit
 
 from lms.lms import neoffice_enter
@@ -60,12 +61,14 @@ def learner_rows(instance=None, customer=None, course=None) -> list:
 	)
 	done = {}
 	if courses:
-		for row in frappe.get_all(
-			"LMS Course Progress",
-			filters={"member": ["in", users], "course": ["in", list(courses)], "status": "Complete"},
-			fields=["member", "course", "count(name) as lessons"],
-			group_by="member, course",
-			limit_page_length=0,
+		# built as a query: Frappe 16 refuses a SQL function written as text in the fields of get_all, 15 refuses 16's form of it
+		seen = frappe.qb.DocType("LMS Course Progress")
+		for row in (
+			frappe.qb.from_(seen)
+			.select(seen.member, seen.course, Count(seen.name).as_("lessons"))
+			.where(seen.member.isin(users) & seen.course.isin(list(courses)) & (seen.status == "Complete"))
+			.groupby(seen.member, seen.course)
+			.run(as_dict=True)
 		):
 			done[(row.member, row.course)] = row.lessons
 
