@@ -60,7 +60,7 @@ class TestLearnerProgress(UnitTestCase):
 		frappe.db.rollback()
 
 	def enrolled(self):
-		"""Jean follows two courses (one lesson done in the first), Marie none, Eve one."""
+		"""Jean follows two courses (seven lessons done in the first), Marie none, Eve one."""
 		real = frappe.get_all
 
 		def get_all(doctype, *args, **kwargs):
@@ -75,10 +75,20 @@ class TestLearnerProgress(UnitTestCase):
 				return [r for r in data if r.member in members and (not course or r.course == course)]
 			if doctype == "LMS Course":
 				return [frappe._dict(name=k, title=v) for k, v in COURSES.items()]
-			if doctype == "LMS Course Progress":
-				return [frappe._dict(member=self.jean, course="BIEN", lessons=7)]
 			return real(doctype, *args, **kwargs)
 
+		# the lessons done are counted by the database: seven rows, and one lesson begun, which does not count
+		for lesson in range(8):
+			frappe.get_doc(
+				{
+					"doctype": "LMS Course Progress",
+					"name": frappe.generate_hash(length=10),
+					"member": self.jean,
+					"course": "BIEN",
+					"lesson": f"lesson-{lesson}",
+					"status": "Complete" if lesson < 7 else "Partially Complete",
+				}
+			).db_insert()
 		return patch.object(frappe, "get_all", get_all)
 
 	def test_a_learner_who_has_not_opened_a_course_is_listed_once_without_a_course(self):
