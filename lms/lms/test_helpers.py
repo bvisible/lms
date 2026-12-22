@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
-from frappe.cache_manager import user_cache_keys
+# //// Neoffice — clear_defaults_cache: see tearDown
+from frappe.cache_manager import clear_defaults_cache, user_cache_keys
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 from frappe.utils.html_utils import sanitize_html
@@ -153,6 +154,9 @@ class BaseTestUtils(FrappeTestCase):
 		# ("roles"), and frappe.local's perms, which only set_user clears.
 		frappe.cache.delete_keys(DOCUMENT_CACHE_PREFIX)
 		frappe.cache.delete_key(user_cache_keys)
+		# //// Neoffice — a fourth one, the defaults: the demo batch is named there. A site whose setup laid the
+		# //// demo (ours) had its batch back after the rollback and a cache that said it was gone.
+		clear_defaults_cache()
 		frappe.set_user("Administrator")
 		super().tearDown()
 

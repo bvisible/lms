@@ -271,8 +271,11 @@ def add_participants(evaluation: dict, event: Document):
 		frappe.get_doc(
 			{
 				"doctype": "Event Participants",
-				"reference_doctype": "Contact",
-				"reference_docname": contact_name,
+				# //// Neoffice — a participant without a contact is named by their account. A participant must name a
+				# //// record, and upstream counts on the contact Frappe makes with every account; our Frappe makes none
+				# //// (user.py create_contact), so the evaluation got no calendar event and no invitation.
+				"reference_doctype": "Contact" if contact_name else "User",
+				"reference_docname": contact_name or participant,
 				"email": participant,
 				"parent": event.name,
 				"parenttype": "Event",
