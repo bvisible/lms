@@ -577,7 +577,13 @@ def count_completed_lessons_locked(course: str, member: str, lessons: list[str])
 	# Locked through the (member, course) index, so a recount locks only this
 	# enrolment's rows: two learners in one course, or one learner in two courses,
 	# lock disjoint ranges and cannot deadlock.
-	rows = locked_get_all("LMS Course Progress", {"member": member, "course": course}, ["lesson", "status"])
+	# //// Neoffice — the index is named (on_doctype_update of LMS Course Progress makes it): see locked_get_all
+	rows = locked_get_all(
+		"LMS Course Progress",
+		{"member": member, "course": course},
+		["lesson", "status"],
+		index="member_course_index",
+	)
 	outline = set(lessons)
 	return sum(1 for row in rows if row.lesson in outline and row.status == "Complete")
 
