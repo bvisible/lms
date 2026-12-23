@@ -1542,3 +1542,97 @@ def course_offer_count(item_code: str) -> int:
         cache = {r.item: cint(r.n) for r in rows}
         frappe.local._lms_offer_counts = cache
     return cache.get(item_code, 0)
+
+
+# ---------------------------------------------------------------------------
+# The Commera cart: a course line takes the duration chosen on its page
+# ---------------------------------------------------------------------------
+# The three hooks of commera/line_choices.py, declared in hooks.py. Commera calls them and this
+# file never imports Commera when it loads, so a site without it is not touched. The webshop's
+# own cart (add_offer_to_cart above) stays for the shops that still run on it, until its page goes.
+
+CHOICE_KEY = "lms_offer"  # what a cart line carries, and the name of the mark put on the quotation line
+
+
+def _sold_by_durations(item_code: str) -> str | None:
+    """The course this item sells by a table of durations (`neo_offers`), else None.
+
+    The older model, one item per duration, has no choice to make: the item is the choice.
+    """
+    if not item_code or not frappe.db.exists("DocType", "LMS Course Offer"):
+        return None
+    course = course_sold_by(item_code)
+    if not course or _the_selling_item(course) != item_code:
+        return None
+    if not frappe.db.exists("LMS Course Offer", {"parent": course, "parenttype": "LMS Course"}):
+        return None
+    return course
+
+
+def _chosen_label(attributes) -> str | None:
+    """The duration a cart line names in its attributes, or None."""
+    attributes = frappe.parse_json(attributes or "{}")
+    return (attributes.get(CHOICE_KEY) or None) if isinstance(attributes, dict) else None
+
+
+def _currency_refusal() -> str | None:
+    """An offer is priced in the company's currency: a market that sells in another one does not sell it."""
+    import erpnext
+    from commera.localization.market_prices import MarketPrices
+
+    company = frappe.db.get_single_value("Commera Settings", "company") or frappe.defaults.get_global_default(
+        "company"
+    )
+    currency = erpnext.get_company_currency(company)
+    if MarketPrices.current().currency == currency:
+        return None
+    return _("Courses are sold in {0} only.").format(currency)
+
+
+def get_course_line_choice(item_codes: list[str]) -> dict | None:
+    """Hook `commera_line_choices`: the durations the page of a course offers, the cheapest first."""
+    for item_code in item_codes:
+        course = _sold_by_durations(item_code)
+        if not course:
+            continue
+        offers = offers_for(course)
+        if not offers or _currency_refusal():
+            return None
+        return {
+            "key": CHOICE_KEY,
+            "title": _("Access duration"),
+            "options": [{"id": o["label"], "label": o["label"], "price": o["price"]} for o in offers],
+            "start": offers[0]["label"],
+        }
+    return None
+
+
+def check_course_line(item_code: str, attributes) -> None:
+    """Hook `commera_line_checks`: a course sold by durations goes into the cart with one of them."""
+    course = _sold_by_durations(item_code)
+    if not course:
+        return
+    if refusal := _currency_refusal():
+        frappe.throw(refusal)
+    if not _offer_named(course, _chosen_label(attributes) or ""):
+        frappe.throw(_("Choose how long you want access to this course."))
+
+
+def price_course_lines(quotation) -> None:
+    """Hook `commera_line_prices`: a line that names a duration costs its price and carries its months.
+
+    The marks are the ones the webshop's cart wrote, so the invoice, and the enrolment it grants, read
+    them the same way (grant_courses_for_invoice). A label the table no longer holds leaves the line as
+    it is: the course is sold at its article's price and the article's access, never refused in a cart.
+    """
+    if not frappe.db.has_column("Quotation Item", "lms_offer"):
+        return
+    for row in quotation.items or []:
+        label = _chosen_label(row.get("custom_line_attributes"))
+        course = _sold_by_durations(row.item_code) if label else None
+        offer = _offer_named(course, label) if course else None
+        if not offer or _currency_refusal():
+            continue
+        row.lms_offer = offer["label"]
+        row.lms_months = offer["months"]
+        row.price_list_rate = row.rate = offer["price"]

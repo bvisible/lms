@@ -15319,3 +15319,16 @@ msgstr "{0} : {1}, et {2} de plus"
 #, python-brace-format
 msgid "{0}h"
 msgstr "{0} h"
+
+#: lms/lms/neoffice_commerce.py:1603
+msgid "Access duration"
+msgstr "Durée d'accès"
+
+#: lms/lms/neoffice_commerce.py:1618
+msgid "Choose how long you want access to this course."
+msgstr "Choisissez la durée de votre accès à ce cours."
+
+#: lms/lms/neoffice_commerce.py:1589
+#, python-brace-format
+msgid "Courses are sold in {0} only."
+msgstr "Les cours ne sont vendus qu'en {0}."

@@ -403,6 +403,12 @@ update_website_context = [
 	"lms.widgets.update_website_context",
 ]
 
+# //// Neoffice — a course sold by the Commera cart takes the duration chosen on its page (commera/line_choices.py):
+# the page offers the durations, a new line names one, and the quotation prices the line with it.
+commera_line_choices = ["lms.lms.neoffice_commerce.get_course_line_choice"]
+commera_line_checks = ["lms.lms.neoffice_commerce.check_course_line"]
+commera_line_prices = ["lms.lms.neoffice_commerce.price_course_lines"]
+
 jinja = {
 	"methods": [
 		# //// Neoffice — three jinja methods prepended to upstream's list (eceb4034, 9061b8d1,
