@@ -89,6 +89,28 @@ class TestOnboarding(BaseTestUtils):
 		self.assertFalse(state["needs_setup"])
 		self.assertEqual(state["first_goal"], "Onboard my existing learners")
 
+	# //// Neoffice — our own test: the setup page never opens by itself (get_setup_state), on a site with no course and
+	# //// nobody asked yet, which is exactly where upstream opens it.
+	def test_a_site_without_a_course_is_not_sent_to_the_setup_page(self):
+		manager = self._create_user(
+			"onboarding.manager@example.com",
+			"Onboarding",
+			"Manager",
+			roles=["System Manager"],
+			user_type="System User",
+		)
+		frappe.db.set_single_value("LMS Settings", "persona_captured", 0)
+		frappe.set_user(manager.name)
+
+		with (
+			patch("frappe.is_setup_complete", return_value=True),
+			patch("frappe.db.count", return_value=0),
+		):
+			state = get_setup_state()
+
+		self.assertTrue(state["needs_questions"])
+		self.assertFalse(state["needs_setup"])
+
 	def test_only_a_known_goal_is_saved(self):
 		manager = self._create_user(
 			"onboarding.manager@example.com",

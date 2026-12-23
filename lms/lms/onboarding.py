@@ -46,7 +46,11 @@ def get_setup_state() -> dict:
 	needs_password = needs_password_setup()
 	needs_questions = not asked and not has_courses
 	return {
-		"needs_setup": needs_password or needs_questions,
+		# //// Neoffice — never here: upstream sends a System Manager who opens /lms to its setup page (`needs_password or
+		# //// needs_questions`) as long as the site has no course. That page asks for the organization's name and logo
+		# //// and writes them over the Website Settings the site already has, then for a goal and for people to invite.
+		# //// The router and the page read this one answer, and a bookmark of /lms/setup goes home.
+		"needs_setup": False,
 		"needs_password": needs_password,
 		"needs_questions": needs_questions,
 		"first_goal": frappe.db.get_default(FIRST_GOAL),
