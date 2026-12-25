@@ -67,6 +67,7 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.payments import get_own_billing_address  # //// Neoffice — see validate_billing_access
 from lms.lms.permissions import is_site_administrator
 from lms.lms.utils import (
 	LMS_ROLES,
@@ -206,9 +207,10 @@ def validate_billing_access(billing_type: str, name: str):
 	doctype = "LMS Batch" if billing_type == "batch" else "LMS Course"
 	access, message = verify_billing_access(doctype, name, billing_type)
 
+	# //// Neoffice — the address the payment corrects (lms.payments.save_address), not the first one with the learner's e-mail
 	address = frappe.db.get_value(
 		"Address",
-		{"email_id": frappe.session.user},
+		{"name": get_own_billing_address(frappe.session.user) or ""},
 		[
 			"name",
 			"address_title as billing_name",

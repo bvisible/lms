@@ -209,15 +209,34 @@ def get_redirect_url(doctype: str, docname: str, payment_for_certificate: int) -
 		return get_lms_route(f"batches/{docname}")
 
 
-def save_address(address: dict) -> str:
-	filters = {"email_id": frappe.session.user}
-	exists = frappe.db.exists("Address", filters)
-	if exists:
-		address_doc = frappe.get_last_doc("Address", filters=filters)
-	else:
-		address_doc = frappe.new_doc("Address")
+# //// Neoffice — the fields of the billing form (Billing.vue) that an address has; India's localisation adds gstin.
+BILLING_ADDRESS_FIELDS = (
+	"address_line1",
+	"address_line2",
+	"city",
+	"state",
+	"pincode",
+	"country",
+	"phone",
+	"gstin",
+)
 
-	address_doc.update(address)
+
+# //// Neoffice — rewritten. Upstream writes on the address all that the browser sends, past every permission: with « links »
+# //// and « is_shipping_address » a learner made theirs the delivery address of somebody else's customer. Only the form is
+# //// written now, on an address of theirs, and a new one goes to their own customers. To be dropped the day upstream takes
+# //// the form's fields only.
+def save_address(address: dict) -> str:
+	user = frappe.session.user
+	own_address = get_own_billing_address(user)
+	address_doc = frappe.get_doc("Address", own_address) if own_address else frappe.new_doc("Address")
+	if not address_doc.links:
+		for customer in get_customers_of_own_contact(user):
+			address_doc.append("links", {"link_doctype": "Customer", "link_name": customer})
+		# Frappe would give one that names nobody every link of its owner's contact: a supplier, our own company
+		address_doc.link_address = leave_it_to_nobody
+
+	address_doc.update({field: address.get(field) for field in BILLING_ADDRESS_FIELDS if field in address})
 	address_doc.update(
 		{
 			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
@@ -228,3 +247,77 @@ def save_address(address: dict) -> str:
 	)
 	address_doc.save(ignore_permissions=True)
 	return address_doc.name
+
+
+# //// Neoffice — added. In place of Address.link_address, and a function of the module: a webhook on Address puts the whole
+# //// document in the queue, where nothing local to a call can go.
+def leave_it_to_nobody() -> bool:
+	return False
+
+
+# //// Neoffice — added. Upstream takes the last address that carries the learner's e-mail: the office may have written it on
+# //// one that is of another customer too, and any account may write it on an address of its own, which it then reads.
+def get_own_billing_address(user: str) -> str | None:
+	"""The last address with this account's e-mail that is theirs alone: of their customers, or made by them and of nobody
+	but what their contact names besides, as the supplier they work for."""
+	addresses = frappe.get_all(
+		"Address", filters={"email_id": user}, fields=["name", "owner"], order_by="creation desc"
+	)
+	own_parties = get_own_parties(user) if addresses else set()
+	besides = (
+		{link for link in get_links_of_own_contact(user) if link[0] != "Customer"} if addresses else set()
+	)
+	for address in addresses:
+		links = frappe.get_all(
+			"Dynamic Link",
+			filters={"parenttype": "Address", "parent": address.name},
+			fields=["link_doctype", "link_name"],
+		)
+		named = {(link.link_doctype, link.link_name) for link in links}
+		if (named and named <= own_parties) or (address.owner == user and named <= own_parties | besides):
+			return address.name
+	return None
+
+
+# //// Neoffice — added, see get_own_billing_address.
+def get_own_parties(user: str) -> set:
+	"""Their customers, and the lead, the opportunity or the prospect each one was: ERPNext leaves it on the address."""
+	customers = get_own_customers(user)
+	parties = {("Customer", customer) for customer in customers}
+	was = {"Lead": "lead_name", "Opportunity": "opportunity_name", "Prospect": "prospect_name"}
+	if customers:
+		filters = {"name": ["in", list(customers)]}
+		for customer in frappe.get_all("Customer", filters=filters, fields=list(was.values())):
+			parties |= {(doctype, customer[field]) for doctype, field in was.items() if customer[field]}
+	return parties
+
+
+# //// Neoffice — added. The theme knows all the customers of an account, and who was taken off one of them.
+def get_own_customers(user: str) -> set:
+	if "neoffice_theme" in frappe.get_installed_apps():
+		from neoffice_theme.booking.recognition import customers_of_account
+
+		return set(customers_of_account(user))
+	return {name for doctype, name in get_links_of_own_contact(user) if doctype == "Customer"}
+
+
+# //// Neoffice — added. Where a new address goes: Frappe's own choice (Address.link_address), the contact whose e-mail is
+# //// theirs. A company may have written that e-mail beside another one on its own contact, and is not billed at their home.
+def get_customers_of_own_contact(user: str) -> list:
+	own_customers = get_own_customers(user)
+	links = get_links_of_own_contact(user)
+	return [name for doctype, name in links if doctype == "Customer" and name in own_customers]
+
+
+# //// Neoffice — added, see above.
+def get_links_of_own_contact(user: str) -> list:
+	contact = frappe.db.get_value("Contact", {"email_id": user})
+	if not contact:
+		return []
+	links = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Contact", "parent": contact},
+		fields=["link_doctype", "link_name"],
+		order_by="idx",
+	)
+	return [(link.link_doctype, link.link_name) for link in links]
