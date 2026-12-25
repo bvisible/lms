@@ -243,6 +243,8 @@ def get_translations():
 	return get_all_translations(get_user_lang())
 
 
+# //// Neoffice — why it asks for no right: it answers a learner on themselves, and on what the course page already shows.
+# permission-check: ok the caller's own access and billing address, and the labels of the form
 @frappe.whitelist()
 def validate_billing_access(billing_type: str, name: str):
 	doctype = "LMS Batch" if billing_type == "batch" else "LMS Course"
