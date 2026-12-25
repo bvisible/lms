@@ -32,10 +32,16 @@ jobs:
       # frontend/package.json links `@framework/ui` to ../../frappe/ui, so the
       # SPA does not build without the package beside it. Only that directory is
       # needed, and only from `develop`: ConditionBuilder is on no v16 tag.
+      # //// Neoffice — the commit build-frontend.yml pins, not upstream's moving `develop`. Since 2026-12-24 develop's form
+      # //// fields import its Phone component, which reads two files outside `ui` (country_info.json, country_flag_url.js)
+      # //// that this sparse checkout does not fetch: the build went red on a push that had changed Python only.
+      # //// ConditionBuilder is in frappe v16.55.2 (`3d1284c5`), and the archive is now built against the same `ui` as the
+      # //// assets the instances serve.
+      # //// Move the two pins together.
       - uses: actions/checkout@v4
         with:
           repository: frappe/frappe
-          ref: develop
+          ref: 3d1284c5fdb52207a516a49bbf2fd186cb43b3ab
           path: apps/frappe
           sparse-checkout: ui
 
