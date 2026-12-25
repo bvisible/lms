@@ -1,5 +1,5 @@
 //// Neoffice — added file (no upstream equivalent)
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enhanceVideos, installLessonVideoViewer, openViewer, VIEWER_ATTRIBUTE } from '@/utils/lessonVideoViewer'
 
 const filmWithControls = () => {
@@ -17,6 +17,15 @@ const withPosition = (video: HTMLVideoElement, at = 0) => {
 }
 
 describe('lessonVideoViewer', () => {
+	// installLessonVideoViewer() watches the page for good, and each change of the page arms a short timer. The last clean-up below armed one
+	// that could fire once the page of this file was gone (« document is not defined »): on a loaded machine the run went red with every test
+	// green. Held by fake timers, it never outlives the file.
+	beforeAll(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+	})
+	afterAll(() => {
+		vi.useRealTimers()
+	})
 	beforeEach(() => {
 		window.HTMLMediaElement.prototype.pause = vi.fn()
 		window.HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
