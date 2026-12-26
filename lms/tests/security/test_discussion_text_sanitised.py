@@ -96,12 +96,18 @@ class TestDiscussionTextSanitised(BaseTestUtils):
 		subjects = self._subjects(create_notification_log, JSON_SHAPED_XSS)
 		self.assertTrue(subjects)
 		for subject in subjects:
+			# //// Neoffice — on Frappe 16 the JSON-shaped title already comes back with "<" written
+			# //// as \u003c, so the subject holds either the HTML escape or the JSON one; never a raw tag.
+			# //// Drop this when Frappe 15 is gone.
 			self.assertNotIn("<img", subject)
-			self.assertIn("&lt;img", subject)
+			self.assertTrue("&lt;img" in subject or "\\u003cimg" in subject, subject)
 
 	def test_the_mention_notification_escapes_the_topic_title(self):
 		subjects = self._subjects(notify_mentions_on_portal, JSON_SHAPED_XSS)
 		self.assertTrue(subjects)
 		for subject in subjects:
+			# //// Neoffice — on Frappe 16 the JSON-shaped title already comes back with "<" written
+			# //// as \u003c, so the subject holds either the HTML escape or the JSON one; never a raw tag.
+			# //// Drop this when Frappe 15 is gone.
 			self.assertNotIn("<img", subject)
-			self.assertIn("&lt;img", subject)
+			self.assertTrue("&lt;img" in subject or "\\u003cimg" in subject, subject)

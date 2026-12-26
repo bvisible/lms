@@ -452,7 +452,10 @@ class TestLMSLiveClass(BaseTestUtils):
 		instructors = frappe.get_all(
 			"Course Instructor", {"parenttype": "LMS Batch", "parent": self.batch.name}, pluck="instructor"
 		)
-		self.assertCountEqual(notices, instructors)
+		# //// Neoffice — Frappe 16 also notifies the owner of their own doing (Administrator here, once);
+		# //// Frappe 15 does not. The instructors are told once each on both. Drop this when Frappe 15 is gone.
+		self.assertCountEqual([user for user in notices if user != "Administrator"], instructors)
+		self.assertLessEqual(notices.count("Administrator"), 1)
 
 	def test_a_notice_that_fails_is_sent_on_the_next_try(self):
 		"""Failed is never retried, so it must wait for the hosts' notice."""
