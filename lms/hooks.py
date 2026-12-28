@@ -408,6 +408,8 @@ update_website_context = [
 commera_line_choices = ["lms.lms.neoffice_commerce.get_course_line_choice"]
 commera_line_checks = ["lms.lms.neoffice_commerce.check_course_line"]
 commera_line_prices = ["lms.lms.neoffice_commerce.price_course_lines"]
+# //// Neoffice — a course is watched in an account: the shop was offering three ways to have it delivered.
+commera_items_not_shipped = ["lms.lms.neoffice_commerce.courses_not_shipped"]
 
 jinja = {
 	"methods": [

@@ -13243,3 +13243,8 @@ msgstr "{} Pubblicato"
 #: frontend/src/components/Quiz.vue:315
 msgid "Check Answer"
 msgstr "Verifica la risposta"
+
+# //// Neoffice — added entry: said by the shop that sells a course, in place of a delivery.
+#: lms/lms/neoffice_commerce.py:1654
+msgid "Your course opens in your account as soon as the order is paid."
+msgstr "Il suo corso si apre nel suo account appena l'ordine è pagato."
