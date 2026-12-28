@@ -1636,3 +1636,19 @@ def price_course_lines(quotation) -> None:
         row.lms_offer = offer["label"]
         row.lms_months = offer["months"]
         row.price_list_rate = row.rate = offer["price"]
+
+
+def courses_not_shipped(item_codes) -> dict:
+    """Hook `commera_items_not_shipped`: a course is watched in an account, no parcel carries it. The sentence
+    is what its buyer reads on the page of the course, then in the letter of the order.
+
+    The sale is read both ways, as `course_sold_by` does: the course names its article, or the article its course.
+    """
+    codes = [code for code in item_codes if code]
+    sold = set()
+    if codes and frappe.get_meta("LMS Course").has_field("neo_item"):
+        sold.update(frappe.get_all("LMS Course", filters={"neo_item": ["in", codes]}, pluck="neo_item"))
+    if codes and frappe.db.has_column("Item", "lms_course"):
+        named = {"name": ["in", codes], "lms_course": ["is", "set"]}
+        sold.update(frappe.get_all("Item", filters=named, pluck="name"))
+    return dict.fromkeys(sold, _("Your course opens in your account as soon as the order is paid."))

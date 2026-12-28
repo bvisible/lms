@@ -18521,3 +18521,8 @@ msgstr "Noch nicht veröffentlicht"
 #: frontend/src/pages/Courses/CourseDetail.vue
 msgid "View as a learner"
 msgstr "Als Lernender ansehen"
+
+# //// Neoffice — added entry: said by the shop that sells a course, in place of a delivery.
+#: lms/lms/neoffice_commerce.py:1654
+msgid "Your course opens in your account as soon as the order is paid."
+msgstr "Ihr Kurs öffnet sich in Ihrem Konto, sobald die Bestellung bezahlt ist."

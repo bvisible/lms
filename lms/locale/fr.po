@@ -19967,3 +19967,8 @@ msgstr "Choisissez la durée de votre accès à ce cours."
 #, python-brace-format
 msgid "Courses are sold in {0} only."
 msgstr "Les cours ne sont vendus qu'en {0}."
+
+# //// Neoffice — added entry: said by the shop that sells a course, in place of a delivery.
+#: lms/lms/neoffice_commerce.py:1654
+msgid "Your course opens in your account as soon as the order is paid."
+msgstr "Votre cours s'ouvre dans votre compte dès que la commande est payée."

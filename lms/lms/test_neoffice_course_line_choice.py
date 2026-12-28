@@ -134,12 +134,13 @@ class TestTheDurationsAreOfferedCheckedAndPriced(unittest.TestCase):
         self.assertEqual((row.rate, row.get("lms_offer")), (0, None))
 
 
-class TestCommeraCallsTheThreeFunctions(unittest.TestCase):
-    def test_the_app_declares_the_three_hooks(self):
+class TestCommeraCallsOurFunctions(unittest.TestCase):
+    def test_the_app_declares_the_hooks(self):
         declared = {
             "commera_line_choices": hooks.commera_line_choices,
             "commera_line_checks": hooks.commera_line_checks,
             "commera_line_prices": hooks.commera_line_prices,
+            "commera_items_not_shipped": hooks.commera_items_not_shipped,
         }
         self.assertEqual(
             declared,
@@ -147,6 +148,7 @@ class TestCommeraCallsTheThreeFunctions(unittest.TestCase):
                 "commera_line_choices": ["lms.lms.neoffice_commerce.get_course_line_choice"],
                 "commera_line_checks": ["lms.lms.neoffice_commerce.check_course_line"],
                 "commera_line_prices": ["lms.lms.neoffice_commerce.price_course_lines"],
+                "commera_items_not_shipped": ["lms.lms.neoffice_commerce.courses_not_shipped"],
             },
         )
         for paths in declared.values():
@@ -264,3 +266,21 @@ class TestACourseGoesThroughTheCommeraCart(FrappeTestCase):
 
         choice = get_line_choice_of({"variants": [{"id": ITEM}]})
         self.assertEqual([o["id"] for o in choice["options"]], ["3 months", "1 year"])
+
+    def test_only_what_sells_a_course_is_carried_by_no_parcel(self):
+        """Read both ways: the course names its article, or (the older sales) the article its course."""
+        sold = [item for item in frappe.get_all("LMS Course", pluck="neo_item") if item]
+        plain, older = frappe.get_all(
+            "Item", filters={"name": ["not in", sold], "lms_course": ["is", "not set"]}, limit=2, pluck="name"
+        )
+        frappe.db.set_value("Item", older, "lms_course", frappe.db.get_value("LMS Course", {"neo_item": ITEM}))
+
+        self.assertEqual(set(commerce.courses_not_shipped([ITEM, plain, older, None])), {ITEM, older})
+        self.assertEqual(commerce.courses_not_shipped([]), {})
+
+    def test_the_cart_of_a_course_asks_for_no_delivery(self):
+        """The shop offered three ways to have a filmed course delivered (2026-12-28)."""
+        from commera.cart_charges import get_cart_shipping_options
+
+        quotation = self.cart(attributes={"lms_offer": "1 year"}).get_quotation_preview()
+        self.assertEqual(get_cart_shipping_options(quotation), {"options": [], "nothing_to_ship": True})
