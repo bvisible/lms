@@ -30,6 +30,8 @@ from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import add_months, cint, flt, getdate, nowdate
 
+from lms.lms.neoffice_course_buyer import open_account, tell_the_buyer
+
 # 🔴 `insert_after: "description"` posait la section dans l'onglet **Détails**,
 # entre la description et la suite — et une Section Break n'ouvre pas seulement
 # la sienne, elle FERME la précédente : « Marque », « PDF », « Média » et
@@ -718,7 +720,11 @@ def _grant(course: str, member: str, months: int, invoice: str = None) -> str:
                 "access_valid_till": add_months(today, months) if months else None,
                 "last_grant_invoice": invoice,
             }
-        ).insert(ignore_permissions=True)
+        )
+        # The paid invoice enrols, not whoever books it: upstream lets nobody but the staff of a course enrol somebody
+        # else, so an accountant could not record the payment of a course.
+        doc.flags.managed_by_caller = True
+        doc.insert(ignore_permissions=True)
         return doc.name
 
     if invoice and frappe.db.get_value("LMS Enrollment", name, "last_grant_invoice") == invoice:
@@ -774,7 +780,10 @@ def grant_courses_for_invoice(invoice) -> list:
     if not courses:
         return []
 
-    member = _buyer_user(invoice)
+    # The address of the order comes first: another contact of the same customer did not buy the course.
+    known = invoice.get("contact_email") and frappe.db.exists("User", invoice.get("contact_email"))
+    new_account = None if known else open_account(invoice)
+    member = new_account or _buyer_user(invoice)
     if not member:
         frappe.log_error(
             "LMS: buyer not resolvable on {0}".format(invoice.name)[:140],
@@ -784,9 +793,23 @@ def grant_courses_for_invoice(invoice) -> list:
         )
         return []
 
-    granted = []
+    granted, opened = [], []
     for course, months in courses:
+        enrolment = {"member": member, "course": course}
+        if frappe.db.get_value("LMS Enrollment", enrolment, "last_grant_invoice") != invoice.name:
+            opened.append(course)
         granted.append(_grant(course, member, months, invoice.name))
+
+    if opened and not frappe.flags.in_import:
+        frappe.enqueue(
+            tell_the_buyer,
+            queue="short",
+            enqueue_after_commit=True,
+            member=member,
+            courses=opened,
+            language=invoice.get("language"),
+            new_account=bool(new_account),
+        )
 
     frappe.logger().info(
         "LMS: {0} enrolled in {1} course(s) via {2}".format(member, len(granted), invoice.name)
@@ -840,7 +863,7 @@ def on_payment_entry_submitted(doc, method=None):
         invoice = frappe.db.get_value(
             "Sales Invoice",
             reference.reference_name,
-            ["name", "outstanding_amount", "customer", "contact_email"],
+            ["name", "outstanding_amount", "customer", "contact_email", "contact_person", "language"],
             as_dict=True,
         )
         if invoice:

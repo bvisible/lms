@@ -1,0 +1,16 @@
+{# //// Neoffice — added file (no upstream equivalent): the courses a payment has opened (lms/lms/neoffice_course_buyer.py) #}
+<p>{{ _("Hello {0},").format(first_name) | e }}</p>
+<p>{{ _("Your course is open: you can begin now.") if courses | length == 1 else _("Your courses are open: you can begin now.") }}</p>
+{% for course in courses %}
+<div style="background-color: #F8F8F8; border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+	<div style="font-weight: 600;">{{ course.title | e }}</div>
+	{% if course.until %}<div style="color: #525252; margin-top: 4px;">{{ _("Open until {0}").format(course.until) }}</div>{% endif %}
+	{% if not password_link %}<a href="{{ course.link }}" style="display: inline-block; padding: 8px 14px; margin-top: 12px; background-color: #171717; color: #fff; text-decoration: none; border-radius: 8px;">{{ _("Open my course") }}</a>{% endif %}
+</div>
+{% endfor %}
+{% if new_account %}
+<p>{{ _("We have opened an account for you at {0}: your courses are there.").format(email) | e }}
+{% if password_link %}{{ _("Choose your password to come in.") }}</p>
+<p><a href="{{ password_link }}" style="display: inline-block; padding: 8px 14px; background-color: #171717; color: #fff; text-decoration: none; border-radius: 8px;">{{ _("Choose my password") }}</a></p>
+{% else %}{{ _("No password is needed: type this address on the sign-in page, and the e-mail you receive lets you in.") }}</p>{% endif %}
+{% endif %}

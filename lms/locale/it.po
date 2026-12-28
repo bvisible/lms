@@ -18483,3 +18483,55 @@ msgstr "Verifica la risposta"
 #: lms/lms/neoffice_commerce.py:1654
 msgid "Your course opens in your account as soon as the order is paid."
 msgstr "Il suo corso si apre nel suo account appena l'ordine è pagato."
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/lms/neoffice_course_buyer.py:77
+msgid "Your course is open"
+msgstr "Il corso è aperto"
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/lms/neoffice_course_buyer.py:77
+msgid "Your courses are open"
+msgstr "I corsi sono aperti"
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:3
+msgid "Your course is open: you can begin now."
+msgstr "Il corso è aperto: si può iniziare subito."
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:3
+msgid "Your courses are open: you can begin now."
+msgstr "I corsi sono aperti: si può iniziare subito."
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:7
+#, python-brace-format
+msgid "Open until {0}"
+msgstr "Aperto fino al {0}"
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:8
+msgid "Open my course"
+msgstr "Apri il mio corso"
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:12
+#, python-brace-format
+msgid "We have opened an account for you at {0}: your courses are there."
+msgstr "Abbiamo aperto un account a suo nome con l'indirizzo {0}: vi trova i suoi corsi."
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:13
+msgid "Choose your password to come in."
+msgstr "Scelga la password per accedere."
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:14
+msgid "Choose my password"
+msgstr "Scelgo la mia password"
+
+# //// Neoffice — added entry: the letter of a course a payment has just opened.
+#: lms/templates/emails/neoffice_course_opened.html:15
+msgid "No password is needed: type this address on the sign-in page, and the e-mail you receive lets you in."
+msgstr "Non serve alcuna password: digiti questo indirizzo nella pagina di accesso e usi il codice o il link ricevuto via e-mail per entrare."
