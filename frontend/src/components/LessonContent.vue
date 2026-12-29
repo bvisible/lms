@@ -14,8 +14,9 @@
 	     lesson and position N of the incoming one share an index, so Vue reuses
 	     the instance and hands a <PdfBlock> a new `file`, which it only reads
 	     once, at setup. Including the text forces a fresh instance. -->
+	<!-- //// Neoffice — cut by the function the editor uses too (see lessonMarkdown.ts). -->
 	<div
-		v-for="(block, index) in content?.split('\n\n')"
+		v-for="(block, index) in splitLessonBody(content)"
 		:key="`${index}:${block}`"
 	>
 		<div v-if="block.includes('{{ YouTubeVideo')">
@@ -114,6 +115,8 @@
 		</div>
 		<!-- //// Neoffice — the rendered Markdown gets `neo-lesson-md`: upstream's `.lesson-content` rules are applied nowhere, so a
 		     capture showed at its natural width, up to the whole column, however small the part of the screen it shows. -->
+		<!-- The directive sanitizes at the rich level, which is where the anchor-target
+		     hook and the form-tag blocklist live. renderMarkdown only does the markdown pass. -->
 		<div v-else class="neo-lesson-md" v-safe-html:rich="renderMarkdown(block)"></div>
 	</div>
 	<div v-if="quizId">
@@ -129,8 +132,8 @@ import SecureVideo from '@/components/SecureVideo.vue'
 import InstanceLink from '@/components/InstanceLink.vue'
 import { parseInstanceLink } from '@/utils/instanceLink'
 import PdfBlock from '@/components/PdfBlock.vue'
-// @ts-expect-error markdown-it ships no type declarations
-import MarkdownIt from 'markdown-it'
+//// Neoffice — upstream has its markdown-it here; it is shared with the editor, so that both read a lesson the same way.
+import { renderMarkdown, splitLessonBody } from '@/utils/lessonMarkdown'
 import { extractYoutubeID, getMacroArg } from '@/utils/lessonMacros'
 import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
 import { safeUrl } from '@/utils/safeUrl'
@@ -142,15 +145,6 @@ import { guardVideoElementSkips } from '@/utils/videoSkipGuard'
 const emit = defineEmits(['video-ended'])
 
 const inlinePdf = usesWebkitPdfViewer()
-
-const markdown = new MarkdownIt({
-	html: true,
-	linkify: true,
-})
-
-// The directive sanitizes at the rich level, which is where the anchor-target
-// hook and the form-tag blocklist live. This only does the markdown pass.
-const renderMarkdown = (block: string): string => markdown.render(block)
 
 //// Neoffice — 36c69d63 / a789500f: two props upstream does not have. `lessonName`
 //// because the server refuses to sign a media the lesson does not cite, and `videos`
@@ -195,3 +189,75 @@ const guardMacroVideo = (
 const youtubeEmbedId = (source: string | undefined): string =>
 	source ? extractYoutubeID(source) : ''
 </script>
+
+<!-- //// Neoffice — these rules were in Lesson.vue: the editor shows the same pieces (utils/lessonSource.ts) and must give them the same look. -->
+<style>
+/* //// Neoffice — captures in a lesson follow the manual (wiki `neoffice-wiki.css`, section 3): never wider than the text, then a size
+ * class set on the <img> by the author — `img-xs` 240px, `img-sm` 400px, `img-md` 640px, `img-lg` 900px, `img-full` the whole column —
+ * so a capture of a small dialog is not shown as large as a full screen. The default is 720px, narrower than the manual's text width
+ * because a lesson sits next to numbered steps. `img-center` centres. A class survives the sanitizer; Markdown `![]()` cannot carry one,
+ * so a sized capture is written `<img class="img-md" src="…" alt="…">`. A size is a ceiling, never wider than the column: 900px in a
+ * 770px column ran under the side panel. A whole-screen capture (1440px wide) is `img-full`, a piece of the menu `img-sm`. */
+.neo-lesson-md img {
+	max-width: min(100%, 720px);
+	height: auto;
+	border-radius: 8px;
+	margin: 1.5rem auto 1.5rem 0;
+	display: block;
+}
+.neo-lesson-md img.img-xs {
+	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
+	max-width: min(100%, 240px);
+}
+.neo-lesson-md img.img-sm {
+	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
+	max-width: min(100%, 400px);
+}
+.neo-lesson-md img.img-md {
+	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
+	max-width: min(100%, 640px);
+}
+.neo-lesson-md img.img-lg {
+	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
+	max-width: min(100%, 900px);
+}
+.neo-lesson-md img.img-full {
+	/* //// Neoffice — `img-full` is the whole COLUMN in upstream terms, up to 1450px on a large screen: a whole-screen capture filled the page. Capped at 960px
+	 * like the manual (wiki `neoffice-wiki.css`, `img-full`), 10 October 2026 (Daniel: "in places it shows too big"). */
+	width: 100%;
+	max-width: min(100%, 960px);
+}
+.neo-lesson-md .neo-side {
+	/* //// Neoffice — a capture of a panel (a piece of the menu, a dialog) with the numbered list that explains it: the capture on the left, the numbers
+	 * and their texts on the right, so that the list is read next to what it describes instead of under a picture with a blank half (Daniel, 10 October
+	 * 2026: "show the numbers beside the view"). In a lesson: <div class="neo-side"> + a blank line + the <img> + a blank line + the list + a blank
+	 * line + </div>. The blank lines let the Markdown inside the div be parsed. Under 640px the two stack. */
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 1rem 2rem;
+	margin: 1.5rem 0;
+}
+.neo-lesson-md .neo-side > img:not(.img-full) {
+	/* //// Neoffice — beside its list a capture is at most 480px tall (560px when it stands alone): "a bit big" (Daniel, 10 October 2026).
+	 * //// The selector is as specific as the general height cap below it, which comes later in the file, so it has to repeat `:not(.img-full)`. */
+	flex: 0 1 auto;
+	margin: 0;
+	max-height: 480px;
+}
+.neo-lesson-md .neo-side > ol,
+.neo-lesson-md .neo-side > ul {
+	flex: 1 1 300px;
+	min-width: 0;
+	margin: 0;
+}
+.neo-lesson-md img:not(.img-full) {
+	/* //// Neoffice — a tall capture (a piece of the menu, a dialog) is capped in height as well as in width: 400px wide and 750px tall filled a screen
+	 * of its own. Width and height stay `auto`, so the ratio is kept and the capture just gets narrower. */
+	max-height: 560px;
+}
+.neo-lesson-md img.img-center {
+	margin-left: auto;
+	margin-right: auto;
+}
+</style>

@@ -1,7 +1,10 @@
-interface EditorBlock {
-	type: string
-	data: Record<string, unknown>
-}
+//// Neoffice — the Markdown of a lesson is read in one place, for the page of the learner and for the editor (see lessonMarkdown.ts).
+import {
+	markdownToBlocks,
+	sourceBlock,
+	splitLessonBody,
+	type EditorBlock,
+} from '@/utils/lessonMarkdown'
 
 interface LessonBodyData {
 	body: string
@@ -56,6 +59,16 @@ export function fileExtension(url: string): string {
  * than an unchecked `.match(...)[1]`: a stored lesson with a malformed macro
  * (empty parens, unbalanced quotes) must not throw and crash the editor on open.
  */
+//// Neoffice — upstream cuts the body line by line and makes a plain paragraph of every line that is no macro, no `#` heading and no `![]`:
+//// bold, links, lists, tables, quotations and image sizes were lost as soon as a Markdown lesson was opened and saved
+//// (neoffice-maintenance#1404). The body is now cut as the page of the learner cuts it (blank lines), each macro on its own becomes its
+//// block as before, and the text goes through markdownToBlocks(), which keeps the source of what no block can hold.
+//// At the merge: keep our loop and take what upstream adds to the macro branches.
+const MACRO =
+	/(\{\{ (?:YouTubeVideo|Quiz|SecureVideo|Video|Audio|PDF|Embed)\((?:"[^"']+"|'[^"']+')\)\s*\}\})/
+// A macro that no block stands for (InstanceLink) or that is not well written: the page of the learner decides what it shows.
+const OTHER_MACRO =
+	/\{\{ (?:InstanceLink|YouTubeVideo|Quiz|SecureVideo|Video|Audio|PDF|Embed)/
 export function convertBodyToBlocks(lessonData: LessonBodyData): EditorBlock[] {
 	let blocks: EditorBlock[] = []
 	// Dedupe a video shared by the youtube field and body macro.
@@ -74,12 +87,22 @@ export function convertBodyToBlocks(lessonData: LessonBodyData): EditorBlock[] {
 		let youtubeID = extractYoutubeID(lessonData.youtube)
 		pushYoutube(`https://www.youtube.com/embed/${youtubeID}`)
 	}
-	lessonData.body.split('\n').forEach((block) => {
-		if (block.includes('{{ YouTubeVideo')) {
-			let youtubeID = getMacroArg(block) ?? ''
-			if (!youtubeID.includes('https://'))
-				youtubeID = `https://www.youtube.com/embed/${youtubeID}`
-			pushYoutube(youtubeID)
+	//// Neoffice — see MACRO above.
+	const pieces = splitLessonBody(lessonData.body).flatMap((chunk) =>
+		chunk.split(MACRO)
+	)
+	pieces.forEach((block) => {
+		if (!MACRO.test(block)) {
+			blocks.push(
+				...(OTHER_MACRO.test(block)
+					? [sourceBlock(block)]
+					: markdownToBlocks(block))
+			)
+		} else if (block.includes('{{ YouTubeVideo')) {
+			//// Neoffice — the id is read as the page of the learner reads it: a `watch?v=` or `youtu.be` address gave a broken player.
+			pushYoutube(
+				`https://www.youtube.com/embed/${extractYoutubeID(getMacroArg(block) ?? '')}`
+			)
 		} else if (block.includes('{{ Quiz')) {
 			let quiz = getMacroArg(block) ?? ''
 			blocks.push({
@@ -128,38 +151,18 @@ export function convertBodyToBlocks(lessonData: LessonBodyData): EditorBlock[] {
 			})
 		} else if (block.includes('{{ Embed')) {
 			let embed = getMacroArg(block) ?? ''
-			blocks.push({
-				type: 'embed',
-				data: {
-					service: embed.split('|||')[0],
-					embed: embed.split('|||')[1],
-				},
-			})
-		} else if (block.includes('![]')) {
-			let image = block.match(/\((.*?)\)/)?.[1] ?? ''
-			blocks.push({
-				type: 'upload',
-				data: {
-					file_url: image,
-					file_type: 'image',
-				},
-			})
-		} else if (/^#+/.test(block)) {
-			let level = block.match(/^#+/)![0].length
-			blocks.push({
-				type: 'header',
-				data: {
-					text: block.replace(/^#+/, '').trim(),
-					level: level,
-				},
-			})
-		} else {
-			blocks.push({
-				type: 'paragraph',
-				data: {
-					text: block,
-				},
-			})
+			//// Neoffice — an address alone, with no service before `|||`, made an empty embed: its source is kept.
+			blocks.push(
+				embed.includes('|||')
+					? {
+							type: 'embed',
+							data: {
+								service: embed.split('|||')[0],
+								embed: embed.split('|||')[1],
+							},
+					  }
+					: sourceBlock(block)
+			)
 		}
 	})
 

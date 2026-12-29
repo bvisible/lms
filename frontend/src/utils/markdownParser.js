@@ -548,6 +548,10 @@ export class Markdown {
 						data: {
 							style: tag === 'UL' ? 'unordered' : 'ordered',
 							items,
+							//// Neoffice — a numbered list that goes on after something else keeps its first number (see lessonList.ts).
+							...(tag === 'OL' && node.start !== 1
+								? { start: node.start }
+								: {}),
 						},
 					})
 				this._emitImages(node, push)

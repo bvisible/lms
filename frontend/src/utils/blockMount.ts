@@ -34,6 +34,9 @@ export function mountBlock(
 	{ preview = false }: MountBlockOptions = {}
 ): App {
 	markBlock(el, preview)
+	//// Neoffice — EditorJS normalizes a block to see whether it is empty, and that removes the empty text nodes Vue finds its way
+	//// with: closing the editor of a lesson with a quiz then failed on Frappe 16 (« reading 'nextSibling' »). Same as upload.ts there.
+	el.normalize = () => undefined
 	// Like App.vue, so reka-based parts inside a block follow the page direction.
 	const app = createApp({
 		render: () =>
