@@ -102,7 +102,7 @@ POST-only rule of our own endpoints. If a row turns red, upstream put the old co
 
 | Contract | Rule | Pattern | Why |
 | --- | --- | --- | --- |
-| `lms/lms/utils.py` | present | `doc\.reply = sanitize_rich_text\(doc\.reply\)` | 2026-12-11: a discussion reply is cleaned before it is stored and mailed (it was kept as typed, and the e-mail renders it as HTML) |
+| `lms/lms/utils.py` | present | `^\s*doc\.reply = sanitize_rich_text\((restore_private_media_links\()?doc\.reply\b` | 2026-12-11: a discussion reply is cleaned before it is stored and mailed (it was kept as typed, and the e-mail renders it as HTML). 2026-12-29: on version-16 upstream carries the fix and first gives the private files of the reply their own address back, inside the same call: both forms are accepted, a reply that skips the cleaning is not |
 | `lms/lms/doctype/course_lesson/course_lesson.py` | present | `def _authoring_courses\(doc\)` | 2026-12-11: only the authors of a lesson's course create, write or delete it; any Course Creator wrote any lesson |
 | `lms/lms/api.py` | present | `@frappe\.whitelist\(methods=\["POST"\]\)` | 2026-12-11: the methods that change state accept POST only (a GET is not checked for a CSRF token and only the database is rolled back) |
 | `lms/lms/neoffice_commerce.py` | present | `@frappe\.whitelist\(allow_guest=True, methods=\["POST"\]\)` | 2026-12-11: `add_offer_to_cart` puts a line in a visitor's cart: POST only (the shop page posts it) |
