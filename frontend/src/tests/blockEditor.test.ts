@@ -30,6 +30,7 @@ type BlockEditorApi = {
 	render: (data: object) => Promise<void>
 	save: () => Promise<{ blocks: { data: { text: string } }[] } | null>
 	focus: (atEnd?: boolean) => void
+	isEmpty: () => boolean //// Neoffice — see BlockEditor.vue.
 }
 
 const TWO_BLOCKS = {
@@ -82,6 +83,24 @@ describe('BlockEditor', () => {
 
 	it('exposes a focus() method that places the caret without throwing', () => {
 		expect(() => editorApi.focus()).not.toThrow()
+	})
+
+	//// Neoffice — `isEmpty` decides that a lesson was erased: true by mistake, it would wipe one (neoffice-maintenance#1404).
+	it('says it is empty when nothing is left to read, and never while it is being filled', async () => {
+		expect(editorApi.isEmpty()).toBe(false)
+		const said: boolean[] = []
+		const filled = editorApi.render(TWO_BLOCKS)
+		for (let i = 0; i < 50; i++) {
+			said.push(editorApi.isEmpty())
+			await Promise.resolve()
+		}
+		await filled
+		expect(said).not.toContain(true)
+
+		await editorApi.render({ blocks: [{ type: 'paragraph', data: { text: '' } }] })
+		expect(editorApi.isEmpty()).toBe(true)
+		wrapper.unmount()
+		expect(editorApi.isEmpty()).toBe(false)
 	})
 
 	it('null-guards exposed methods after unmount (teardown autosave)', async () => {
