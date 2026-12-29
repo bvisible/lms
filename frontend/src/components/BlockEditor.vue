@@ -23,6 +23,7 @@ const emit = defineEmits(['change'])
 
 const holderRef = ref(null)
 let editor = null
+let filling = false //// Neoffice — see `render`.
 
 // Clicking the empty area below the last block (the redactor's bottom padding)
 // drops the caret into a fresh block (or focuses the last one if it's already
@@ -118,7 +119,13 @@ defineExpose({
 	isReady: () => editor?.isReady ?? Promise.resolve(),
 	render: async (data) => {
 		if (!editor) return
-		await editor.render(data)
+		//// Neoffice — EditorJS shows one empty block for a moment while it is filled: that is not an erased lesson, see `isEmpty`.
+		filling = true
+		try {
+			await editor.render(data)
+		} finally {
+			filling = false
+		}
 		ensureTrailingBlock()
 	},
 	save: async () => {
@@ -132,6 +139,14 @@ defineExpose({
 			data.blocks = data.blocks.slice(0, -1)
 		}
 		return data
+	},
+	//// Neoffice — true when the person sees an empty page: every block is without text and without media (neoffice-maintenance#1404).
+	isEmpty: () => {
+		if (!editor || filling) return false
+		for (let i = 0; i < editor.blocks.getBlocksCount(); i++) {
+			if (!editor.blocks.getBlockByIndex(i)?.isEmpty) return false
+		}
+		return true
 	},
 	// Put a blinking caret in the editor, ready to type. Prefers EditorJS's own
 	// placement, but falls back to the first editable element when the boundary

@@ -597,11 +597,17 @@ const isStillConverted = (field, output) =>
 const foldEditorData = (bodyData, notesData) => {
 	// Editor gone or empty: keep stored content so we don't wipe the body.
 	let bodyHasContent = storedContentHasBody()
+	const hadText = bodyHasContent || (converted.content ?? '[]') !== '[]' //// Neoffice — see « erased » below.
 	if (bodyData && !unreadable.content) {
 		bodyData = removeEmptyBlocks(bodyData)
 		bodyHasContent = hasEditorContent(bodyData)
 		//// Neoffice — see `converted`.
 		if (bodyHasContent && !isStillConverted('content', bodyData))
+			lesson.content = JSON.stringify(bodyData)
+		//// Neoffice — erased: upstream never writes an empty editor, because it can be empty for a moment without anybody having touched
+		//// it. A lesson the teacher had emptied was then never saved, and the learner went on reading the old text. It is written, as
+		//// empty blocks, when a person acted in an editor that held the text and now sees an empty page (neoffice-maintenance#1404).
+		if (!bodyHasContent && hadText && initialLoadComplete && userTouched && editor.value?.isEmpty?.())
 			lesson.content = JSON.stringify(bodyData)
 	}
 

@@ -98,6 +98,65 @@ function typeIn(selector: string, text: string) {
 	field.append(text)
 }
 
+// jsdom does not write this property to its attribute, and the editor finds the fields of a block by the attribute.
+Object.defineProperty(HTMLElement.prototype, 'contentEditable', {
+	configurable: true,
+	get() {
+		return this.getAttribute('contenteditable') ?? 'inherit'
+	},
+	set(value) {
+		this.setAttribute('contenteditable', value)
+	},
+})
+
+const FIELD = '.codex-editor [contenteditable="true"]'
+const firstField = () =>
+	Array.from(wrapper.element.querySelectorAll<HTMLElement>(FIELD)).find((field) => !field.closest('.instructor-notes-editor'))!
+
+// jsdom has no layout: the editor asks where the caret is after a block went.
+Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+
+const press = (field: HTMLElement, key: string, keyCode: number, ctrlKey = false) =>
+	field.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, ctrlKey, bubbles: true, cancelable: true }))
+
+// The ways a person empties a lesson.
+async function selectAllAndErase() {
+	const field = firstField()
+	for (let i = 0; i < 3; i++) press(field, 'a', 65, true)
+	press(field, 'Backspace', 8)
+	await settle()
+}
+async function eraseTheText() {
+	const field = firstField()
+	press(field, 'Backspace', 8)
+	field.textContent = ''
+	await settle()
+}
+async function deleteInTheMenu() {
+	const block = firstField().closest('.ce-block')!
+	const editor = block.closest('.codex-editor')!
+	block.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+	await settle()
+	editor.querySelector('.ce-toolbar__settings-btn')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+	await settle()
+	const item = () => editor.querySelector<HTMLElement>('.ce-popover-item[data-item-name="delete"]')!
+	item().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+	item().click()
+	item().click() // the second click confirms
+	await settle()
+}
+
+// What the page of the learner takes its text from: the blocks when there are any stored, the Markdown otherwise.
+const learnerReads = (written: any): string =>
+	written.content ? blocksOf(written).map((block: any) => block.data.text ?? '').join('') : written.body
+
+const bodyEditor = () =>
+	(wrapper.findAllComponents({ name: 'BlockEditor' }).find((editor) => !editor.element.closest('.instructor-notes-editor'))!.vm as any).$
+		.exposed
+
+const blocksOf = (written: any) => JSON.parse(written.content).blocks
+const STORED = JSON.stringify({ blocks: [{ type: 'markdown', data: { text: 'Open the stock' } }, { type: 'markdown', data: { text: 'Click New' } }] })
+
 describe('a Markdown lesson in the lesson form', () => {
 	beforeEach(() => resources.list.splice(0))
 	afterEach(async () => {
@@ -158,5 +217,49 @@ describe('a Markdown lesson in the lesson form', () => {
 		const notes = wrapper.element.querySelector('.instructor-notes-editor')!
 		expect(notes.textContent).toContain('Ask who sells services.')
 		expect(notes.textContent).not.toContain('Create an item')
+	})
+
+	const ONE = 'Only this sentence.'
+	const oneBlock = (type: string) => ({ content: JSON.stringify({ blocks: [{ type, data: { text: ONE } }] }) })
+	it.each([
+		['Markdown, by its text', { body: ONE }, eraseTheText],
+		['Markdown, in the menu', { body: ONE }, deleteInTheMenu],
+		['Markdown, with the keyboard', {}, selectAllAndErase],
+		['a paragraph, by its text', oneBlock('paragraph'), eraseTheText],
+		['a block, in the menu', oneBlock('markdown'), deleteInTheMenu],
+		['blocks, with the keyboard', { content: STORED }, selectAllAndErase],
+	])('is empty for the learner once it is erased (%s)', async (_, values, erase) => {
+		await openLesson(values)
+		await erase()
+		expect(firstField().textContent).toBe('')
+		const written = await save()
+		expect(learnerReads(written)).toBe('')
+		expect(written.title).toBe('A lesson')
+		expect(written.instructor_notes).toBe(NOTES)
+	})
+
+	it('is saved with what is typed after it was erased, the same words included', async () => {
+		await openLesson({ body: ONE })
+		await deleteInTheMenu()
+		await save()
+		press(firstField(), 'O', 79)
+		firstField().append(ONE)
+		expect(learnerReads(await save())).toBe(ONE)
+	})
+
+	it('is kept when its editor gives nothing while it still shows the text', async () => {
+		await openLesson({ content: STORED })
+		typeIn(FIELD, '')
+		bodyEditor().save = async () => ({ blocks: [] })
+		await wrapper.find('textarea.lesson-title').setValue('Another title')
+		const written = await save()
+		expect(written.title).toBe('Another title')
+		expect(written.content).toBe(STORED)
+	})
+
+	it('writes no text when a lesson that never had one is opened and saved', async () => {
+		await openLesson({ body: null, instructor_notes: null })
+		typeIn(FIELD, '')
+		expect((await save()).content).toBeFalsy()
 	})
 })
