@@ -6,7 +6,8 @@ import frappe.client
 from frappe.exceptions import FrappeTypeError
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import save_certificate_details, save_evaluation_details
+# //// Neoffice — get_user_certificates: for the tests of a learner's own list (neoffice-maintenance#1404)
+from lms.lms.api import get_user_certificates, save_certificate_details, save_evaluation_details
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	get_default_certificate_template,
 	is_certified,
@@ -275,6 +276,35 @@ class TestLMSCertificate(BaseTestUtils):
 		frappe.set_user(self.member_a)
 		with self.assertRaises(frappe.PermissionError):
 			frappe.client.set_value("LMS Certificate", self.certificate_b.name, "published", 1)
+
+	# //// Neoffice — the three tests below: a learner's own list of certificates (neoffice-maintenance#1404)
+	def _username(self, member):
+		"""Frappe leaves `username` blank when the first name is taken, and the profile page looks up by it."""
+		username = f"cert-{frappe.generate_hash(length=8).lower()}"
+		frappe.db.set_value("User", member, "username", username)
+		return username
+
+	def test_a_learner_finds_their_own_unpublished_certificate_on_their_profile(self):
+		username = self._username(self.member_a)
+		frappe.set_user(self.member_a)
+		self.assertEqual([row["name"] for row in get_user_certificates(username)], [self.certificate_a.name])
+
+	def test_a_learner_sees_another_learners_certificate_only_once_published(self):
+		username = self._username(self.member_b)
+		frappe.set_user(self.member_a)
+		self.assertEqual(get_user_certificates(username), [])
+
+		frappe.db.set_value("LMS Certificate", self.certificate_b.name, "published", 1)
+		self.assertEqual([row["name"] for row in get_user_certificates(username)], [self.certificate_b.name])
+
+	def test_a_learners_list_holds_what_they_may_open_and_nothing_else(self):
+		"""The list and has_permission are two rules on the same rows: they must not drift apart."""
+		ours = [self.certificate_a.name, self.certificate_b.name]
+		frappe.set_user(self.member_a)
+		listed = frappe.get_list("LMS Certificate", filters={"name": ["in", ours]}, pluck="name")
+		opened = [name for name in ours if frappe.has_permission("LMS Certificate", "read", name)]
+		self.assertEqual(listed, [self.certificate_a.name])
+		self.assertEqual(listed, opened)
 
 	def test_a_system_manager_keeps_docperm_access(self):
 		"""has_permission can only subtract from DocPerm roles, never grant one back."""

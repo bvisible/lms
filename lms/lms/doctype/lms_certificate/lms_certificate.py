@@ -365,7 +365,12 @@ def get_permission_query_conditions(user):
 	roles = frappe.get_roles(user)
 	if "Moderator" in roles or "Course Creator" in roles or "Batch Evaluator" in roles:
 		return None
-	return """(`tabLMS Certificate`.published = 1)"""
+	# //// Neoffice — upstream lists the published certificates alone, so a learner's own list stays empty after
+	# //// "Get Certificate" (create_certificate publishes nothing) while has_permission above opens that same
+	# //// certificate to them. The list follows the same rule: published, or their own (neoffice-maintenance#1404).
+	# //// Drop this when upstream's condition names the member.
+	member = frappe.db.escape(user)
+	return f"""(`tabLMS Certificate`.published = 1 or `tabLMS Certificate`.member = {member})"""
 
 
 def on_doctype_update():
