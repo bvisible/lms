@@ -139,10 +139,11 @@ async function deleteInTheMenu() {
 	await settle()
 	editor.querySelector('.ce-toolbar__settings-btn')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
 	await settle()
-	const item = () => editor.querySelector<HTMLElement>('.ce-popover-item[data-item-name="delete"]')!
-	item().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
-	item().click()
-	item().click() // the second click confirms
+	// The menu of a short lesson goes lower than its last line. The second click confirms.
+	for (let i = 0; i < 2; i++) {
+		const item = editor.querySelector('.ce-popover-item[data-item-name="delete"]')!
+		for (const name of ['pointerdown', 'click']) item.dispatchEvent(new MouseEvent(name, { clientY: 500, bubbles: true }))
+	}
 	await settle()
 }
 

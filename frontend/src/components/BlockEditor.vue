@@ -32,6 +32,10 @@ let filling = false //// Neoffice — see `render`.
 // so it works regardless of which element receives the click.
 function handleBelowLastBlockClick(e) {
 	if (!editor) return
+	//// Neoffice — the menu of a block lies in the holder too and, in a short lesson, goes lower than the last block. Upstream took a
+	//// click on its « Delete » for one below the lesson and moved to the last block: the confirmation then deleted that empty block,
+	//// and the only text of a lesson could not be deleted (neoffice-maintenance#1404).
+	if (e.target.closest?.('.ce-toolbar, .ce-popover, .ce-inline-toolbar')) return
 	const blocks = holderRef.value?.querySelectorAll('.ce-block')
 	if (!blocks?.length) return
 	const lastBottom = blocks[blocks.length - 1].getBoundingClientRect().bottom
