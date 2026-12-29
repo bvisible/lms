@@ -484,10 +484,13 @@ const addLessonContent = (data) => {
 			if (!stored) return markUnreadable('content')
 			return editor.value.render(sanitizeEditorJs(stored))
 		} else if (data.lesson.body) {
-			let blocks = convertToJSON(data.lesson)
-			return editor.value.render({
-				blocks: blocks,
-			})
+			//// Neoffice — `quizId`: upstream passes the record as it is, where the field is `quiz_id`, and the quiz of the lesson was dropped.
+			let blocks = convertToJSON({ ...data.lesson, quizId: data.lesson.quiz_id })
+			return editor.value
+				.render({
+					blocks: blocks,
+				})
+				.then(() => rememberConverted('content', editor.value)) //// Neoffice — see `converted`.
 		}
 	})
 }
@@ -501,10 +504,13 @@ const addInstructorNotes = (data) => {
 			if (!stored) return markUnreadable('instructor_content')
 			return instructorEditor.value.render(sanitizeEditorJs(stored))
 		} else if (data.lesson.instructor_notes) {
-			let blocks = convertToJSON(data.lesson)
-			return instructorEditor.value.render({
-				blocks: blocks,
-			})
+			//// Neoffice — the notes, not the body: upstream converts the text of the lesson here, and the first save wrote it over the notes.
+			let blocks = convertToJSON({ body: data.lesson.instructor_notes })
+			return instructorEditor.value
+				.render({
+					blocks: blocks,
+				})
+				.then(() => rememberConverted('instructor_content', instructorEditor.value)) //// Neoffice — see `converted`.
 		}
 	})
 }
@@ -574,6 +580,18 @@ const storedContentHasBody = () => {
 const serialise = (ed) =>
 	ed ? Promise.resolve(ed.save()).catch(() => null) : Promise.resolve(null)
 
+//// Neoffice — what each editor held right after its Markdown field was converted. While it still holds that, nobody has changed the
+//// text and the lesson stays the Markdown it is: opening it, saving it or changing its title writes no blocks (neoffice-maintenance#1404).
+const converted = {}
+const fingerprint = (output) =>
+	JSON.stringify(removeEmptyBlocks(output).blocks.map(({ type, data }) => [type, data]))
+const rememberConverted = async (field, ed) => {
+	const output = await serialise(ed)
+	if (output) converted[field] = fingerprint(output)
+}
+const isStillConverted = (field, output) =>
+	!lesson[field] && Boolean(converted[field]) && converted[field] === fingerprint(output)
+
 // Fold serialised editor output into lesson; return whether body has content.
 const foldEditorData = (bodyData, notesData) => {
 	// Editor gone or empty: keep stored content so we don't wipe the body.
@@ -581,11 +599,18 @@ const foldEditorData = (bodyData, notesData) => {
 	if (bodyData && !unreadable.content) {
 		bodyData = removeEmptyBlocks(bodyData)
 		bodyHasContent = hasEditorContent(bodyData)
-		if (bodyHasContent) lesson.content = JSON.stringify(bodyData)
+		//// Neoffice — see `converted`.
+		if (bodyHasContent && !isStillConverted('content', bodyData))
+			lesson.content = JSON.stringify(bodyData)
 	}
 
 	// Fold notes only after load, else the empty default wipes stored notes.
-	if (initialLoadComplete && notesData && !unreadable.instructor_content) {
+	if (
+		initialLoadComplete &&
+		notesData &&
+		!unreadable.instructor_content &&
+		!isStillConverted('instructor_content', notesData) //// Neoffice — see `converted`.
+	) {
 		notesData = removeEmptyBlocks(notesData)
 		lesson.instructor_content = JSON.stringify(notesData)
 		// Clear legacy field so removed notes don't reappear via fallback.

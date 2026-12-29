@@ -11,7 +11,8 @@ import { Heading } from '@/utils/heading'
 import { UnknownBlock } from '@/utils/unknownBlock'
 import Paragraph from '@editorjs/paragraph'
 import { CodeBox } from '@/utils/code'
-import NestedList from '@editorjs/nested-list'
+//// Neoffice — upstream registers the nested-list tool itself, which numbers every list from 1 (see lessonList.ts).
+import { LessonList } from '@/utils/lessonList'
 import InlineCode from '@editorjs/inline-code'
 import { Bold } from '@/utils/inline/Bold'
 import { Underline } from '@/utils/inline/Underline'
@@ -27,6 +28,7 @@ import SimpleImage from '@editorjs/simple-image'
 import Table from '@editorjs/table'
 // //// Neoffice — le bloc « Vidéo protégée » (Infomaniak VOD).
 import { SecureVideoBlock } from '@/utils/secureVideoBlock'
+import { LessonSource } from '@/utils/lessonSource'
 import DOMPurify from 'dompurify'
 import { decodeEntities } from './inertHtml'
 
@@ -156,7 +158,7 @@ export function getEditorTools(
 			},
 		},
 		list: {
-			class: NestedList,
+			class: LessonList, //// Neoffice — see the import.
 			inlineToolbar: INLINE_TOOLBAR_ORDER,
 			config: {
 				defaultStyle: 'ordered',
@@ -176,6 +178,8 @@ export function getEditorTools(
 			class: SecureVideoBlock,
 			config: { lessonName },
 		},
+		//// Neoffice — the piece of a Markdown lesson that no block can hold in full (see lessonSource.ts).
+		lessonSource: LessonSource,
 		// The submission renders in an iframe (a separate app instance), so
 		// provide/inject can't reach it. Pass Student View through the tool
 		// config and on into the iframe URL.

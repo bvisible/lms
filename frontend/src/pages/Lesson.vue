@@ -1435,41 +1435,6 @@ usePageMeta(() => {
 	transition: margin 0.1s ease-in-out;
 }
 
-/* //// Neoffice — captures in a lesson follow the manual (wiki `neoffice-wiki.css`, section 3): never wider than the text, then a size
- * class set on the <img> by the author — `img-xs` 240px, `img-sm` 400px, `img-md` 640px, `img-lg` 900px, `img-full` the whole column —
- * so a capture of a small dialog is not shown as large as a full screen. The default is 720px, narrower than the manual's text width
- * because a lesson sits next to numbered steps. `img-center` centres. A class survives the sanitizer; Markdown `![]()` cannot carry one,
- * so a sized capture is written `<img class="img-md" src="…" alt="…">`. A size is a ceiling, never wider than the column: 900px in a
- * 770px column ran under the side panel. A whole-screen capture (1440px wide) is `img-full`, a piece of the menu `img-sm`. */
-.neo-lesson-md img {
-	max-width: min(100%, 720px);
-	height: auto;
-	border-radius: 8px;
-	margin: 1.5rem auto 1.5rem 0;
-	display: block;
-}
-.neo-lesson-md img.img-xs {
-	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
-	max-width: min(100%, 240px);
-}
-.neo-lesson-md img.img-sm {
-	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
-	max-width: min(100%, 400px);
-}
-.neo-lesson-md img.img-md {
-	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
-	max-width: min(100%, 640px);
-}
-.neo-lesson-md img.img-lg {
-	/* //// Neoffice — see the block marker above: size is a ceiling (638252096) */
-	max-width: min(100%, 900px);
-}
-.neo-lesson-md img.img-full {
-	/* //// Neoffice — `img-full` is the whole COLUMN in upstream terms, up to 1450px on a large screen: a whole-screen capture filled the page. Capped at 960px
-	 * like the manual (wiki `neoffice-wiki.css`, `img-full`), 10 October 2026 (Daniel: "in places it shows too big"). */
-	width: 100%;
-	max-width: min(100%, 960px);
-}
 .neo-lesson-column {
 	/* //// Neoffice — the reading column of a lesson, as in the manual (wiki `neoffice-wiki.css`: text stops at `--neo-text-width`, captures and films never go
 	 * wider than the text above them, the article is centred). The title, the text, the films and the captures share ONE width, so they line up; the side
@@ -1483,39 +1448,7 @@ usePageMeta(() => {
 	margin-inline: auto;
 	padding-inline: var(--neo-lesson-margin);
 }
-.neo-lesson-md .neo-side {
-	/* //// Neoffice — a capture of a panel (a piece of the menu, a dialog) with the numbered list that explains it: the capture on the left, the numbers
-	 * and their texts on the right, so that the list is read next to what it describes instead of under a picture with a blank half (Daniel, 10 October
-	 * 2026: "show the numbers beside the view"). In a lesson: <div class="neo-side"> + a blank line + the <img> + a blank line + the list + a blank
-	 * line + </div>. The blank lines let the Markdown inside the div be parsed. Under 640px the two stack. */
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: 1rem 2rem;
-	margin: 1.5rem 0;
-}
-.neo-lesson-md .neo-side > img:not(.img-full) {
-	/* //// Neoffice — beside its list a capture is at most 480px tall (560px when it stands alone): "a bit big" (Daniel, 10 October 2026).
-	 * //// The selector is as specific as the general height cap below it, which comes later in the file, so it has to repeat `:not(.img-full)`. */
-	flex: 0 1 auto;
-	margin: 0;
-	max-height: 480px;
-}
-.neo-lesson-md .neo-side > ol,
-.neo-lesson-md .neo-side > ul {
-	flex: 1 1 300px;
-	min-width: 0;
-	margin: 0;
-}
-.neo-lesson-md img:not(.img-full) {
-	/* //// Neoffice — a tall capture (a piece of the menu, a dialog) is capped in height as well as in width: 400px wide and 750px tall filled a screen
-	 * of its own. Width and height stay `auto`, so the ratio is kept and the capture just gets narrower. */
-	max-height: 560px;
-}
-.neo-lesson-md img.img-center {
-	margin-left: auto;
-	margin-right: auto;
-}
+/* //// Neoffice — the rules of the captures (`.neo-lesson-md`) are in LessonContent.vue. */
 
 .codex-editor__redactor {
 	padding-bottom: 0px !important;
