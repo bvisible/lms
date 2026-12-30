@@ -68,10 +68,16 @@ jobs:
       # what LMS builds against, not what it runs on.
       - uses: actions/checkout@v4
         with:
-          repository: frappe/frappe
+          # //// Neoffice — our frappe, the one build-frontend.yml builds the screens with, and two folders more: the
+          # //// phone field of ui/ reads its countries in frappe/geo and its flags in frappe/public. Upstream takes ui/ alone, and
+          # //// announcementForm.test.ts died on « Failed to resolve import …/country_info.json » (30.12.2026).
+          repository: bvisible/frappe
           ref: version-16
           path: apps/frappe
-          sparse-checkout: ui
+          sparse-checkout: |
+            ui
+            frappe/geo
+            frappe/public/js/frappe/utils
 
       - uses: actions/setup-node@v6
         with:
