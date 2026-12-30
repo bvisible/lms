@@ -10,6 +10,7 @@
 			<div class="flex min-w-0 items-center gap-3">
 				<span class="lucide-help-circle size-5 shrink-0 text-ink-gray-6" />
 				<div class="min-w-0">
+					<!-- //// Neoffice — raised to ink-gray-6 to match upstream's AA contrast fix (7214f804f "fix(a11y): the secondary text of our quiz card and of the protected video reads at AA contrast") -->
 					<div class="text-sm text-ink-gray-6">{{ __('Quiz') }}</div>
 					<div class="truncate font-medium text-ink-gray-9">
 						{{ quizTitle }}
