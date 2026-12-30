@@ -20024,3 +20024,19 @@ msgstr "Choisir mon mot de passe"
 #: lms/templates/emails/neoffice_course_opened.html:15
 msgid "No password is needed: type this address on the sign-in page, and the e-mail you receive lets you in."
 msgstr "Aucun mot de passe n'est nécessaire : saisissez cette adresse sur la page de connexion, puis utilisez le code ou le lien reçu par e-mail pour entrer."
+
+#: frontend/src/components/NeoNoraCourse.vue:25
+msgid "Tell me what the course is about, or give me a document: I write the lessons and their questions, and you publish it."
+msgstr "Dites-moi de quoi parle le cours, ou donnez-moi un document : j'écris les leçons et leurs questions, et vous le publiez."
+
+#: frontend/src/components/NeoNoraCourse.vue:31
+msgid "Write with Nora"
+msgstr "Écrire avec Nora"
+
+#: frontend/src/pages/Forms/NewCourseForm.vue:399
+msgid "Help me write a course."
+msgstr "Aide-moi à écrire un cours."
+
+#: frontend/src/pages/Forms/NewCourseForm.vue:400
+msgid "Nora could not open. Reload the page and try again."
+msgstr "Nora n'a pas pu s'ouvrir. Rechargez la page et réessayez."

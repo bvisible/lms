@@ -95,7 +95,8 @@ vi.mock('frappe-ui', () => ({
 	},
 	Button: {
 		inheritAttrs: false,
-		template: `<button v-bind="$attrs"><slot name="icon" /><slot /></button>`,
+		//// Neoffice — the label is drawn too: Nora's band is found by its button.
+		template: `<button v-bind="$attrs"><slot name="icon" /><slot />{{ $attrs.label }}</button>`,
 	},
 	FormControl: {
 		props: ['modelValue', 'label', 'type', 'required'],
@@ -407,5 +408,59 @@ describe('NewCourseForm as a route', () => {
 		router.back()
 		await flushPromises()
 		expect(router.currentRoute.value.name).toBe('Courses')
+	})
+
+	//// Neoffice — Nora writes the course: her band above the fields (neoffice-maintenance#4362).
+	describe('with Nora', () => {
+		const author = {
+			...moderator,
+			has_nora: true,
+			user_type: 'System User',
+		}
+		const band = '[data-testid="nora-course"]'
+		const openForm = async (user: Record<string, unknown>) => {
+			const router = makeRouter()
+			await router.push({ name: 'NewCourse' })
+			return { router, wrapper: await mountForm(router, user) }
+		}
+
+		afterEach(() => {
+			delete (window as any).nora
+			delete (window as any).NeoCockpit
+		})
+
+		it('is offered to a staff account of a site that has her, and to nobody else', async () => {
+			const seen = async (user: Record<string, unknown>) =>
+				(await openForm(user)).wrapper.find(band).exists()
+			expect(await seen(author)).toBe(true)
+			expect(await seen({ ...author, has_nora: false })).toBe(false)
+			expect(await seen({ ...author, user_type: 'Website User' })).toBe(false)
+		})
+
+		it('leaves the form and opens her conversation, through the door the cockpit brings', async () => {
+			const openTalk = vi.fn().mockResolvedValue(true)
+			;(window as any).NeoCockpit = {
+				openSearchBar: vi.fn(async () => {
+					;(window as any).nora = { shell_bar: { openTalk } }
+					return true
+				}),
+			}
+			const { router, wrapper } = await openForm(author)
+			await wrapper.get(`${band} button`).trigger('click')
+			await flushPromises()
+			expect(openTalk).toHaveBeenCalledExactlyOnceWith(
+				'Help me write a course.'
+			)
+			expect(router.currentRoute.value.name).toBe('Courses')
+			expect(toast.error).not.toHaveBeenCalled()
+			expect(insertSubmit).not.toHaveBeenCalled()
+		})
+
+		it('says so when she does not open', async () => {
+			const { wrapper } = await openForm(author)
+			await wrapper.get(`${band} button`).trigger('click')
+			await flushPromises()
+			expect(toast.error).toHaveBeenCalledOnce()
+		})
 	})
 })

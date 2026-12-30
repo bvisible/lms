@@ -150,6 +150,9 @@ def get_user_info():
 		user.site_info = current_site_info()
 	user.cloud_settings = get_cloud_settings_context()
 	user.permissions = _doctype_permissions()
+	# //// Neoffice — whether Nora is on this site, so that « New Course » offers to write it with her (neoffice-maintenance#4362).
+	# Upstream has no such field. She answers staff accounts only: the page reads `user_type` beside it. Goes with her band.
+	user.has_nora = "nora" in frappe.get_installed_apps()
 	return user
 
 

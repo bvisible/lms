@@ -6,6 +6,10 @@
 		@close="close"
 	>
 		<template #default>
+			<!-- //// Neoffice — Nora writes the course: her band comes first, as on every form of Neoffice (neoffice-maintenance#4362).
+			//// Upstream's form starts at its fields. It is here, not beside the « New Course » button, because every way to a new
+			//// course opens this form. It leaves with NeoNoraCourse.vue. -->
+			<NeoNoraCourse class="mb-5" @open="writeWithNora" />
 			<div data-testid="new-course-fields" class="text-base">
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-5 border-b pb-5 mb-5">
 					<FormControl
@@ -146,6 +150,9 @@ import Link from '@/components/Controls/Link.vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
 import Uploader from '@/components/Controls/Uploader.vue'
 import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
+//// Neoffice — Nora's band above the fields, and her door.
+import NeoNoraCourse from '@/components/NeoNoraCourse.vue'
+import { openNora } from '@/utils/neoNora'
 import { canCreateCourse, cleanError, createLMSCategory } from '@/utils'
 import { sanitizeStringFields } from '@/utils/sanitizeOnWrite'
 import type { Resource } from '@/types'
@@ -383,6 +390,15 @@ const saveCourse = () => {
 			},
 		}
 	)
+}
+
+//// Neoffice — the form goes first: it holds the focus, and her conversation has a field of its own.
+const writeWithNora = async () => {
+	capture('course_form_nora')
+	close()
+	if (!(await openNora(__('Help me write a course.')))) {
+		toast.error(__('Nora could not open. Reload the page and try again.'))
+	}
 }
 
 const keyboardShortcut = (e: KeyboardEvent) => {
