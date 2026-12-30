@@ -17,7 +17,7 @@
 		</div>
 		<div
 			v-else-if="!src"
-			class="flex items-center justify-center rounded-5 bg-surface-gray-2 text-sm text-ink-gray-5"
+			class="flex items-center justify-center rounded-5 bg-surface-gray-2 text-sm text-ink-gray-6"
 			:style="{ minHeight: height + 'px' }"
 		>
 			{{ __('Loading video…') }}

@@ -98,7 +98,7 @@ export class SecureVideoBlock {
 				'font-medium',
 				`${__('Protected video')}: ${this.data.name || this.data.media}`
 			),
-			el('div', 'text-sm text-ink-gray-5 mt-1', this.data.media)
+			el('div', 'text-sm text-ink-gray-6 mt-1', this.data.media)
 		)
 		this.wrapper.replaceChildren(card)
 	}
@@ -117,7 +117,7 @@ export class SecureVideoBlock {
 				}
 				const box = el('div', 'border rounded-5 p-3 bg-surface-sidebar mb-4')
 				box.append(
-					el('div', 'text-sm text-ink-gray-5 px-3 pb-2', __('Choose a video'))
+					el('div', 'text-sm text-ink-gray-6 px-3 pb-2', __('Choose a video'))
 				)
 				for (const m of medias) {
 					const pick = el(
@@ -128,7 +128,7 @@ export class SecureVideoBlock {
 					pick.type = 'button'
 					if (!m.ready) {
 						pick.append(
-							el('span', 'text-ink-gray-5', ` — ${__('still encoding')}`)
+							el('span', 'text-ink-gray-6', ` — ${__('still encoding')}`)
 						)
 					}
 					pick.addEventListener('click', () => {
@@ -152,7 +152,7 @@ export class SecureVideoBlock {
 		this.wrapper.replaceChildren(
 			el(
 				'div',
-				'border rounded-5 p-4 text-center bg-surface-sidebar mb-4 text-sm text-ink-gray-5',
+				'border rounded-5 p-4 text-center bg-surface-sidebar mb-4 text-sm text-ink-gray-6',
 				text
 			)
 		)

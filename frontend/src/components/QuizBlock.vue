@@ -10,7 +10,7 @@
 			<div class="flex min-w-0 items-center gap-3">
 				<span class="lucide-help-circle size-5 shrink-0 text-ink-gray-6" />
 				<div class="min-w-0">
-					<div class="text-sm text-ink-gray-5">{{ __('Quiz') }}</div>
+					<div class="text-sm text-ink-gray-6">{{ __('Quiz') }}</div>
 					<div class="truncate font-medium text-ink-gray-9">
 						{{ quizTitle }}
 					</div>
