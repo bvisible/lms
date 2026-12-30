@@ -448,8 +448,11 @@ describe('NewCourseForm as a route', () => {
 			const { router, wrapper } = await openForm(author)
 			await wrapper.get(`${band} button`).trigger('click')
 			await flushPromises()
+			//// Neoffice — the band says « or give me a document »: her door is told to ask for it.
 			expect(openTalk).toHaveBeenCalledExactlyOnceWith(
-				'Help me write a course.'
+				'Help me write a course.',
+				undefined,
+				{ document: true }
 			)
 			expect(router.currentRoute.value.name).toBe('Courses')
 			expect(toast.error).not.toHaveBeenCalled()
