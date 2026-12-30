@@ -20034,8 +20034,8 @@ msgid "Write with Nora"
 msgstr "Écrire avec Nora"
 
 #: frontend/src/pages/Forms/NewCourseForm.vue:399
-msgid "Help me write a course."
-msgstr "Aide-moi à écrire un cours."
+msgid "I want to write a course."
+msgstr "Je veux écrire un cours."
 
 #: frontend/src/pages/Forms/NewCourseForm.vue:400
 msgid "Nora could not open. Reload the page and try again."

@@ -450,7 +450,7 @@ describe('NewCourseForm as a route', () => {
 			await flushPromises()
 			//// Neoffice — the band says « or give me a document »: her door is told to ask for it.
 			expect(openTalk).toHaveBeenCalledExactlyOnceWith(
-				'Help me write a course.',
+				'I want to write a course.',
 				undefined,
 				{ document: true }
 			)

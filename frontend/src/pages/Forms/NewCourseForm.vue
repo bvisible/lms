@@ -398,7 +398,7 @@ const writeWithNora = async () => {
 	close()
 	//// Neoffice — a course can start from a document: her conversation asks for it.
 	const asked = { document: true }
-	if (!(await openNora(__('Help me write a course.'), asked))) {
+	if (!(await openNora(__('I want to write a course.'), asked))) {
 		toast.error(__('Nora could not open. Reload the page and try again.'))
 	}
 }
