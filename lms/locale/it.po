@@ -7150,7 +7150,7 @@ msgstr ""
 #: lms/lms/doctype/course_instructor/course_instructor.json:16
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:73
 msgid "Instructor"
-msgstr ""
+msgstr "Docente"
 
 #. Label of the instructor_content (Text) field in DocType 'Course Lesson'
 #: lms/lms/doctype/course_lesson/course_lesson.json:150
@@ -7200,7 +7200,7 @@ msgstr ""
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:55
 #: lms/lms/doctype/lms_course/lms_course.json:132
 msgid "Instructors"
-msgstr ""
+msgstr "Docenti"
 
 #: lms/lms/doctype/lms_quiz/lms_quiz.py:542
 #: lms/lms/doctype/lms_quiz/lms_quiz.py:557
@@ -18535,3 +18535,15 @@ msgstr "Scelgo la mia password"
 #: lms/templates/emails/neoffice_course_opened.html:15
 msgid "No password is needed: type this address on the sign-in page, and the e-mail you receive lets you in."
 msgstr "Non serve alcuna password: digiti questo indirizzo nella pagina di accesso e usi il codice o il link ricevuto via e-mail per entrare."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "This is to certify that"
+msgstr "Si certifica che"
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "has successfully completed the course {0}, including all required assessments, on {1}."
+msgstr "ha completato con successo il corso {0}, incluse tutte le valutazioni previste, il {1}."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "Evaluated By"
+msgstr "Valutazione a cura di"

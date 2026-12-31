@@ -20040,3 +20040,15 @@ msgstr "Je veux écrire un cours."
 #: frontend/src/pages/Forms/NewCourseForm.vue:400
 msgid "Nora could not open. Reload the page and try again."
 msgstr "Nora n'a pas pu s'ouvrir. Rechargez la page et réessayez."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "This is to certify that"
+msgstr "Nous certifions que"
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "has successfully completed the course {0}, including all required assessments, on {1}."
+msgstr "a suivi avec succès la formation {0} et validé toutes les évaluations, le {1}."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "Evaluated By"
+msgstr "Évalué par"

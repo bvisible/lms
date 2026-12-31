@@ -18578,3 +18578,15 @@ msgstr "Mein Passwort wählen"
 #: lms/templates/emails/neoffice_course_opened.html:15
 msgid "No password is needed: type this address on the sign-in page, and the e-mail you receive lets you in."
 msgstr "Sie brauchen kein Passwort: Geben Sie auf der Anmeldeseite diese Adresse ein und verwenden Sie den Code oder Link aus der E-Mail, die Sie erhalten."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "This is to certify that"
+msgstr "Hiermit wird bestätigt, dass"
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "has successfully completed the course {0}, including all required assessments, on {1}."
+msgstr "den Kurs {0} einschliesslich aller erforderlichen Prüfungen am {1} erfolgreich abgeschlossen hat."
+
+#: lms/lms/print_format/certificate/certificate.json
+msgid "Evaluated By"
+msgstr "Bewertet von"
