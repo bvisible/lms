@@ -312,6 +312,7 @@ describe('an enforced video resumed at its end', () => {
 describe('an uploaded video already loaded when resumed', () => {
 	const SRC = 'https://example.com/files/intro.mp4'
 
+	//// Neoffice — watchTime now also takes the text the server sends, and source lets a test resume on another address of the same school (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 	const resumeUploadedAt = async (watchTime: number | string, source = SRC) => {
 		const video = document.createElement('video')
 		video.src = SRC
@@ -323,6 +324,7 @@ describe('an uploaded video already loaded when resumed', () => {
 		wrapper = await mountLesson()
 		findResource('lms.lms.utils.get_lesson').data = {
 			...enrolledLesson,
+			//// Neoffice — see the marker above: source and watchTime now come from the caller instead of the fixed SRC and a number.
 			videos: [{ source, watch_time: watchTime }],
 		}
 		await flushPromises()

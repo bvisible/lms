@@ -1184,6 +1184,7 @@ const updateVideoWatchDuration = () => {
 }
 
 const attachVideoEndedListeners = () => {
+	//// Neoffice — event flags which <video> ended, read just below, so only that film is marked watched (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 	const onVideoEnded = (event?: Event) => {
 		//// Neoffice — a lesson with several films is validated at the end of the last one, not of the first (upstream: any film).
 		//// The films are the page's <video> elements: a lesson whose players are all iframes (YouTube, Vimeo, Bunny Stream)
@@ -1202,6 +1203,7 @@ const attachVideoEndedListeners = () => {
 
 	plyrSources.value.forEach((plyrSource) => {
 		if (!plyrSource._lmsEndedAttached) {
+			//// Neoffice — plyr's 'ended' event isn't a DOM video event, so onVideoEnded is called without forwarding it; only direct <video> elements get flagged (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 			plyrSource.on('ended', () => onVideoEnded())
 			plyrSource.on('statechange', (event) => {
 				if (event.detail?.code === 0) onVideoEnded()
@@ -1259,15 +1261,18 @@ const updateVideoTime = (video: WatchedVideo): void => {
 	const videos = document.querySelectorAll('video')
 	if (videos.length > 0) {
 		videos.forEach((vid) => {
+			//// Neoffice — the same uploaded file on another address of the same school is the same film (isSameFilm, defined above) (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 			if (isSameFilm(vid.src, video.source)) {
 				let watch_time = video.watch_time < vid.duration ? video.watch_time : 0
 				allowSkipUpTo(vid, video.watch_time)
 				if (vid.readyState >= 1) {
 					vid.currentTime = watch_time
+					//// Neoffice — a lesson with two films waits for both, watched on any visit; completeIfFilmWatched tracks each film separately instead of completing on this one alone (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 					completeIfFilmWatched(vid, video.watch_time)
 				} else {
 					vid.addEventListener('loadedmetadata', () => {
 						vid.currentTime = watch_time
+						//// Neoffice — see the marker above: same completeIfFilmWatched reason, for the branch where metadata loads later.
 						completeIfFilmWatched(vid, video.watch_time)
 					})
 				}
