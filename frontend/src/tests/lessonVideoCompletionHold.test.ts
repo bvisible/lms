@@ -364,6 +364,17 @@ describe('an uploaded video already loaded when resumed', () => {
 		expect(markCalls()).toHaveLength(1)
 	})
 
+	//// Neoffice — any seek, even to 0, takes the poster away and leaves the first image of the film's opening, half drawn.
+	it('leaves the poster of a film watched to its end', async () => {
+		const seeks: number[] = []
+		vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((t) => void seeks.push(t))
+		await resumeUploadedAt('100.0')
+		expect(seeks).toEqual([])
+		await resumeUploadedAt('40.5')
+		expect(seeks).toContain(40.5)
+		vi.restoreAllMocks()
+	})
+
 	it('does not take another film for this one', async () => {
 		await resumeUploadedAt('100.0', 'https://example.com/files/other.mp4')
 		markLessonProgress()

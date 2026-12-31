@@ -1265,13 +1265,14 @@ const updateVideoTime = (video: WatchedVideo): void => {
 			if (isSameFilm(vid.src, video.source)) {
 				let watch_time = video.watch_time < vid.duration ? video.watch_time : 0
 				allowSkipUpTo(vid, video.watch_time)
+				//// Neoffice — a film watched to its end is not moved: even a seek to 0 takes its poster away (upstream seeks to 0).
 				if (vid.readyState >= 1) {
-					vid.currentTime = watch_time
+					if (watch_time > 0) vid.currentTime = watch_time
 					//// Neoffice — a lesson with two films waits for both, watched on any visit; completeIfFilmWatched tracks each film separately instead of completing on this one alone (28eae005b "fix(lessons): a film watched on an earlier visit finishes its lesson").
 					completeIfFilmWatched(vid, video.watch_time)
 				} else {
 					vid.addEventListener('loadedmetadata', () => {
-						vid.currentTime = watch_time
+						if (watch_time > 0) vid.currentTime = watch_time
 						//// Neoffice — see the marker above: same completeIfFilmWatched reason, for the branch where metadata loads later.
 						completeIfFilmWatched(vid, video.watch_time)
 					})

@@ -60,12 +60,12 @@ msgstr ""
 
 #: frontend/src/pages/CertifiedParticipants.vue:101
 msgid "1 certificate"
-msgstr ""
+msgstr "1 certificat"
 
 #: frontend/src/pages/Programs/Programs.vue:80
 #: frontend/src/pages/Programs/StudentPrograms.vue:32
 msgid "1 course"
-msgstr ""
+msgstr "1 cours"
 
 #: frontend/src/components/CourseReviews.vue:213
 msgid "1 day ago"
@@ -79,7 +79,7 @@ msgstr ""
 #: frontend/src/components/CourseCardOverlay.vue:126
 #: frontend/src/pages/Courses/CourseOverview.vue:235
 msgid "1 lesson"
-msgstr ""
+msgstr "1 leçon"
 
 #: frontend/src/utils/quizQuestion.js:95
 msgid "1 mark"
@@ -88,7 +88,7 @@ msgstr "1 point"
 #: frontend/src/pages/Programs/Programs.vue:90
 #: frontend/src/pages/Programs/StudentPrograms.vue:42
 msgid "1 member"
-msgstr ""
+msgstr "1 membre"
 
 #: frontend/src/components/CourseReviews.vue:208
 msgid "1 month ago"
@@ -100,7 +100,7 @@ msgstr ""
 
 #: frontend/src/components/CourseCardOverlay.vue:139
 msgid "1 quiz topic"
-msgstr ""
+msgstr "1 quiz"
 
 #: frontend/src/components/Layouts/ListPage.vue:279
 msgid "1 result loaded"
@@ -269,7 +269,7 @@ msgstr "Un nouveau cours a été publié sur {0}"
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:103
 msgid "A photo, a headline and a short bio help people know you."
-msgstr ""
+msgstr "Une photo, un titre et une courte biographie aident les autres à vous connaître."
 
 #: frontend/src/pages/Programs/Programs.vue:296
 #: lms/public/frontend/assets/Programs-CGY1N0k3.js:1
@@ -1602,7 +1602,7 @@ msgstr "Retour à la modification"
 
 #: frontend/src/components/DiscussionReplies.vue:7
 msgid "Back to topics"
-msgstr ""
+msgstr "Retour aux sujets"
 
 #. Label of the badge (Link) field in DocType 'LMS Badge Assignment'
 #: frontend/src/components/Settings/Badges/badgeAssignments.ts:38
@@ -2343,7 +2343,7 @@ msgstr "Nom de la certification"
 #: frontend/src/pages/Batches/Batches.vue:61
 #: frontend/src/pages/Courses/Courses.vue:77
 msgid "Certification available"
-msgstr ""
+msgstr "Certification disponible"
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:96
 msgid "Certification cannot be issued as the member has not completed the course."
@@ -2540,7 +2540,7 @@ msgstr "Vérifiez ce que les apprenants ont compris avec des questions à choix 
 #: frontend/src/components/LoadError.vue:73
 #: frontend/src/components/Quiz.vue:849
 msgid "Check your connection and try again."
-msgstr ""
+msgstr "Vérifiez votre connexion, puis réessayez."
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:556
 #: lms/public/frontend/assets/EnrollStudentsForm-CHOBAVYX.js:1
@@ -3366,11 +3366,11 @@ msgstr "Impossible d'inscrire les étudiants"
 
 #: frontend/src/components/Quiz.vue:296
 msgid "Could not enter full-screen mode"
-msgstr ""
+msgstr "Impossible de passer en plein écran"
 
 #: frontend/src/components/Quiz.vue:1171
 msgid "Could not enter full-screen mode. Please allow full-screen mode and try again."
-msgstr ""
+msgstr "Impossible de passer en plein écran. Autorisez le plein écran, puis réessayez."
 
 #: frontend/src/components/Dashboard/ExportAnalyticsDialog.vue:255
 msgid "Could not export analytics"
@@ -3859,7 +3859,7 @@ msgstr "Le cours doit être une chaîne de caractères."
 
 #: frontend/src/pages/Courses/CourseDetail.vue:21
 msgid "Course options"
-msgstr ""
+msgstr "Options du cours"
 
 #: lms/lms/doctype/lms_certificate/lms_certificate.py:71
 msgid "Course or Batch is required to issue a certificate."
@@ -4431,7 +4431,7 @@ msgstr "Supprimer le programme"
 
 #: frontend/src/pages/Batches/components/BatchCourses.vue:26
 msgid "Delete selected courses"
-msgstr ""
+msgstr "Supprimer les cours sélectionnés"
 
 #: frontend/src/components/Settings/Categories.vue:104
 msgid "Delete this category?"
@@ -4860,7 +4860,7 @@ msgstr ""
 
 #: frontend/src/pages/Courses/CourseDetail.vue:489
 msgid "Editor"
-msgstr ""
+msgstr "Éditeur"
 
 #: frontend/src/pages/Lesson.vue:8
 msgid "Editor View"
@@ -4979,7 +4979,7 @@ msgstr "E-mails"
 
 #: frontend/src/components/LessonContent.vue:87
 msgid "Embedded content"
-msgstr ""
+msgstr "Contenu intégré"
 
 #: lms/templates/signup-form.html:39
 msgid "Employee"
@@ -5879,7 +5879,7 @@ msgstr ""
 #: frontend/src/pages/Courses/CourseDetail.vue:107
 #: frontend/src/pages/Courses/CourseDetail.vue:122
 msgid "Export analytics"
-msgstr ""
+msgstr "Exporter les statistiques"
 
 #: frontend/src/utils/exportCourse.ts:35
 msgid "Export failed"
@@ -6064,7 +6064,7 @@ msgstr ""
 #: frontend/src/components/Sidebar/AppSidebar.vue:64
 #: frontend/src/components/Sidebar/AppSidebar.vue:75
 msgid "Fill in your profile"
-msgstr ""
+msgstr "Complétez votre profil"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:550
 #: lms/public/frontend/assets/EnrollStudentsForm-CHOBAVYX.js:1
@@ -6154,7 +6154,7 @@ msgstr "Terminez chaque condition avant d'enregistrer."
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:135
 msgid "Finish my profile"
-msgstr ""
+msgstr "Terminer mon profil"
 
 #: frontend/src/components/LockedLessonNotice.vue:19
 msgid "Finish the lessons before it to unlock this one."
@@ -6329,19 +6329,19 @@ msgstr "Le nom complet est obligatoire."
 
 #: frontend/src/components/Quiz.vue:298
 msgid "Full-screen mode is required to start this quiz. Please allow full-screen mode and try again."
-msgstr ""
+msgstr "Le plein écran est requis pour commencer ce quiz. Autorisez le plein écran, puis réessayez."
 
 #: frontend/src/components/Quiz.vue:278
 msgid "Full-screen mode not supported"
-msgstr ""
+msgstr "Plein écran non pris en charge"
 
 #: frontend/src/components/Quiz.vue:800
 msgid "Full-screen mode required"
-msgstr ""
+msgstr "Plein écran requis"
 
 #: frontend/src/components/Quiz.vue:313
 msgid "Full-screen required"
-msgstr ""
+msgstr "Plein écran requis"
 
 #. Name of a DocType
 #. Label of the function (Data) field in DocType 'Function'
@@ -6383,7 +6383,7 @@ msgstr "Général"
 
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:68
 msgid "Generate"
-msgstr ""
+msgstr "Générer"
 
 #: frontend/src/pages/Batches/BatchDetail.vue:270
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:2
@@ -6752,7 +6752,7 @@ msgstr "Cacher"
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:80
 msgid "Hide for now"
-msgstr ""
+msgstr "Masquer pour l'instant"
 
 #: frontend/src/components/Notes/InlineLessonMenu.vue:12
 msgid "Highlight"
@@ -7687,7 +7687,7 @@ msgstr ""
 #: frontend/src/pages/CertifiedParticipants.vue:87
 #, python-brace-format
 msgid "Joined {0}"
-msgstr ""
+msgstr "Inscrit le {0}"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:275
 #: frontend/src/components/CommandPalette/CommandPalette.vue:470
@@ -7730,7 +7730,7 @@ msgstr ""
 
 #: frontend/src/pages/Home/Streak.vue:13
 msgid "Keep going, you are on a"
-msgstr ""
+msgstr "Continuez, vous êtes sur une série de"
 
 #: lms/lms/dashboard/common.py:544
 #, python-brace-format
@@ -8495,11 +8495,11 @@ msgstr "Verrouillé"
 #: frontend/src/components/Sidebar/UserDropdown.vue:246
 #: frontend/src/pages/MobileYou.vue:234
 msgid "Log in"
-msgstr ""
+msgstr "Se connecter"
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:51
 msgid "Log in or sign up to enroll and keep track of your progress."
-msgstr ""
+msgstr "Connectez-vous ou créez un compte pour vous inscrire et suivre votre progression."
 
 #: frontend/src/pages/MobileYou.vue:233
 msgid "Log in to see your account."
@@ -8519,7 +8519,7 @@ msgstr "Connexion"
 
 #: frontend/src/components/Sidebar/UserDropdown.vue:211
 msgid "Login to Frappe Cloud"
-msgstr ""
+msgstr "Se connecter à Frappe Cloud"
 
 #: frontend/src/components/Sidebar/UserDropdown.vue:214
 msgid "Login to Frappe Cloud?"
@@ -9223,7 +9223,7 @@ msgstr "Plusieurs bonnes réponses"
 
 #: frontend/src/utils/quizQuestion.js:26 frontend/src/utils/quizSummary.ts:11
 msgid "Multiple choice"
-msgstr ""
+msgstr "Choix multiples"
 
 #: frontend/src/pages/QuizSubmission.vue:438
 msgid "Multiple faces"
@@ -9897,11 +9897,11 @@ msgstr "Aucun {0} ne correspond à {1}"
 #: frontend/src/components/Discussions.vue:109
 #, python-brace-format
 msgid "No {0} yet"
-msgstr ""
+msgstr "Aucun {0} pour l'instant"
 
 #: frontend/src/components/Quiz.vue:2195
 msgid "No."
-msgstr ""
+msgstr "N°"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:69
 msgid "Nobody is in a channel of this workspace yet."
@@ -12006,7 +12006,7 @@ msgstr "Mélanger l'ordre des questions à chaque tentative."
 #: frontend/src/components/CourseCard.vue:88
 #, python-brace-format
 msgid "Rated {0} out of 5"
-msgstr ""
+msgstr "Noté {0} sur 5"
 
 #. Label of the rating (Rating) field in DocType 'LMS Certificate Evaluation'
 #. Label of the rating (Data) field in DocType 'LMS Course'
@@ -12234,7 +12234,7 @@ msgstr ""
 
 #: frontend/src/components/Modals/QuizInVideo.vue:52
 msgid "Remove quiz"
-msgstr ""
+msgstr "Retirer le quiz"
 
 #: frontend/src/components/Controls/ChildTable.vue:206
 #: frontend/src/components/Settings/Coupons/CouponItems.vue:47
@@ -12343,12 +12343,12 @@ msgstr "L'adresse de réponse est obligatoire"
 
 #: frontend/src/components/DiscussionReplies.vue:87
 msgid "Reply actions"
-msgstr ""
+msgstr "Actions de la réponse"
 
 #: frontend/src/components/DiscussionReplies.vue:104
 #, python-brace-format
 msgid "Reply by {0}"
-msgstr ""
+msgstr "Réponse de {0}"
 
 #: frontend/src/components/DiscussionReplies.vue:197
 #: frontend/src/components/DiscussionReplies.vue:220
@@ -12464,7 +12464,7 @@ msgstr ""
 
 #: frontend/src/components/Quiz.vue:822
 msgid "Return to full screen"
-msgstr ""
+msgstr "Revenir en plein écran"
 
 #. Label of the review (Small Text) field in DocType 'LMS Course Review'
 #. Label of a Link in the Learning Workspace
@@ -12831,7 +12831,7 @@ msgstr "Score sur"
 
 #: frontend/src/components/Quiz.vue:2211
 msgid "Score out of"
-msgstr ""
+msgstr "Score sur"
 
 #: frontend/src/utils/dashboard/batchStudent.ts:222
 #: frontend/src/utils/dashboard/courseStudent.ts:167
@@ -13623,7 +13623,7 @@ msgstr "Choix unique / multiple"
 
 #: frontend/src/utils/quizQuestion.js:16 frontend/src/utils/quizQuestion.js:59
 msgid "Single choice"
-msgstr ""
+msgstr "Choix unique"
 
 #: lms/lms/trial_feedback.py:55
 msgid "Site"
@@ -13920,7 +13920,7 @@ msgstr "État / score"
 
 #: frontend/src/components/Quiz.vue:970
 msgid "Stay"
-msgstr ""
+msgstr "Rester"
 
 #: frontend/src/components/Quiz.vue:1239
 msgid "Stay on this tab"
@@ -14109,11 +14109,11 @@ msgstr "Soumettre un commentaire"
 
 #: frontend/src/components/Quiz.vue:830 frontend/src/components/Quiz.vue:862
 msgid "Submit and leave"
-msgstr ""
+msgstr "Soumettre et quitter"
 
 #: frontend/src/components/Quiz.vue:858
 msgid "Submit and leave quiz?"
-msgstr ""
+msgstr "Soumettre et quitter le quiz ?"
 
 #: frontend/src/components/Modals/JobApplicationModal.vue:18
 msgid "Submit your resume to proceed with your application for this position. Upon submission, it will be shared with the job poster."
@@ -14918,7 +14918,7 @@ msgstr ""
 
 #: frontend/src/components/Quiz.vue:805
 msgid "This exam has to stay in full-screen. Return to full screen to continue."
-msgstr ""
+msgstr "Cet examen doit rester en plein écran. Revenez en plein écran pour continuer."
 
 #: lms/lms/api.py:4728
 msgid "This file is not a valid ZIP archive."
@@ -15030,7 +15030,7 @@ msgstr ""
 
 #: frontend/src/components/Quiz.vue:1358
 msgid "This quiz couldn't load"
-msgstr ""
+msgstr "Ce quiz n'a pas pu se charger."
 
 #: frontend/src/components/Quiz.vue:147
 msgid "This quiz has no questions available yet."
@@ -15042,15 +15042,15 @@ msgstr "Ce quiz s'ouvre le {0}."
 
 #: frontend/src/components/Quiz.vue:280
 msgid "This quiz requires full-screen mode, which is not supported on this device or browser. Please use a supported browser to take this quiz."
-msgstr ""
+msgstr "Ce quiz exige le plein écran, qui n'est pas pris en charge sur cet appareil ou ce navigateur. Utilisez un navigateur compatible pour passer ce quiz."
 
 #: frontend/src/components/Quiz.vue:808
 msgid "This quiz requires full-screen mode. Return to full screen to continue."
-msgstr ""
+msgstr "Ce quiz exige le plein écran. Revenez en plein écran pour continuer."
 
 #: frontend/src/components/Quiz.vue:315
 msgid "This quiz requires full-screen mode. Starting the quiz will enter full-screen mode."
-msgstr ""
+msgstr "Ce quiz exige le plein écran. Le démarrer activera le plein écran."
 
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.py:89
 msgid "This quiz takes answers to at most {0} questions."
@@ -15359,7 +15359,7 @@ msgstr "Aujourd'hui"
 
 #: frontend/src/pages/Lesson.vue:172
 msgid "Toggle discussions"
-msgstr ""
+msgstr "Afficher ou masquer les discussions"
 
 #: frontend/src/components/VideoBlock.vue:118
 msgid "Toggle fullscreen"
@@ -15437,7 +15437,7 @@ msgstr ""
 #: frontend/src/components/Quiz.vue:176 frontend/src/components/Quiz.vue:667
 #: frontend/src/components/Quiz.vue:853 frontend/src/pages/Setup.vue:184
 msgid "Try again"
-msgstr ""
+msgstr "Réessayer"
 
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
@@ -16081,7 +16081,7 @@ msgstr ""
 #: frontend/src/pages/Home/Home.vue:14
 #, python-brace-format
 msgid "View learning streak: {0} days"
-msgstr ""
+msgstr "Voir votre série d'apprentissage : {0} jours"
 
 #: frontend/src/pages/MobileYou.vue:224
 msgid "View profile"
@@ -16540,7 +16540,7 @@ msgstr "Vous pouvez également copier-coller le lien suivant dans votre navigate
 
 #: frontend/src/pages/Home/Streak.vue:11
 msgid "You can do better, you are on a"
-msgstr ""
+msgstr "Vous pouvez mieux faire, vous êtes sur une série de"
 
 #: lms/lms/bulk_enrollment.py:57
 #, python-brace-format
@@ -16812,7 +16812,7 @@ msgstr "Vous n'avez pas l'autorisation de consulter ce cours."
 
 #: frontend/src/components/Quiz.vue:1357
 msgid "You don't have access to this quiz"
-msgstr ""
+msgstr "Vous n'avez pas accès à ce quiz."
 
 #: lms/templates/notifications.html:27
 msgid "You don't have any notifications."
@@ -16921,7 +16921,7 @@ msgstr "Vous devez d'abord vous connecter pour vous inscrire à ce cours"
 
 #: frontend/src/pages/Home/Streak.vue:14
 msgid "You rock, you are on a"
-msgstr ""
+msgstr "Bravo, vous êtes sur une série de"
 
 #: frontend/src/components/Notifications/NotificationPanel.vue:147
 msgid "You're all caught up! Check back later for updates."
@@ -17004,7 +17004,7 @@ msgstr "Votre cours du {0} a lieu aujourd'hui"
 
 #: frontend/src/components/Quiz.vue:874
 msgid "Your current answers will be submitted and this attempt will end. You cannot undo this."
-msgstr ""
+msgstr "Vos réponses actuelles seront envoyées et cette tentative prendra fin. Vous ne pourrez pas revenir en arrière."
 
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplateAdd.vue:27
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplateEdit.vue:27
@@ -17052,7 +17052,7 @@ msgstr ""
 
 #: frontend/src/components/Quiz.vue:169
 msgid "Your past attempts didn't load. Try again to start the quiz."
-msgstr ""
+msgstr "Vos tentatives précédentes n'ont pas pu se charger. Réessayez pour commencer le quiz."
 
 #: frontend/src/utils/trialCard.ts:35
 msgid "Your plan is over your spending limit"
@@ -17060,7 +17060,7 @@ msgstr ""
 
 #: frontend/src/components/DiscussionReplies.vue:122
 msgid "Your reply"
-msgstr ""
+msgstr "Votre réponse"
 
 #: lms/templates/emails/mentor_request_status_update_email.html:4
 msgid "Your request to join us as a mentor for the course"
@@ -17504,7 +17504,7 @@ msgstr "vous pouvez"
 #: frontend/src/components/Quiz.vue:54
 #, python-brace-format
 msgid "{0} / {1} violations"
-msgstr ""
+msgstr "{0} / {1} infractions"
 
 #: frontend/src/pages/Assignments.vue:4
 msgid "{0} Assignments"
@@ -17513,7 +17513,7 @@ msgstr "{0} devoirs"
 #: frontend/src/pages/CertifiedParticipants.vue:35
 #, python-brace-format
 msgid "{0} Certified Members"
-msgstr ""
+msgstr "{0} membres certifiés"
 
 #: frontend/src/pages/Jobs.vue:7
 #, python-brace-format
@@ -17577,7 +17577,7 @@ msgstr ""
 #: frontend/src/components/Quiz.vue:935
 #, python-brace-format
 msgid "{0} attempted"
-msgstr ""
+msgstr "{0} répondue(s)"
 
 #: frontend/src/utils/quizSummary.ts:33
 #, python-brace-format
@@ -17602,12 +17602,12 @@ msgstr ""
 #: frontend/src/pages/CertifiedParticipants.vue:100
 #, python-brace-format
 msgid "{0} certificates"
-msgstr ""
+msgstr "{0} certificats"
 
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:202
 #, python-brace-format
 msgid "{0} certificates could not be generated. First error: {1}"
-msgstr ""
+msgstr "{0} certificats n'ont pas pu être générés. Première erreur : {1}"
 
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:521
 #, python-brace-format
@@ -17624,17 +17624,17 @@ msgstr "{0} correctes"
 #: frontend/src/pages/Programs/StudentPrograms.vue:33
 #, python-brace-format
 msgid "{0} courses"
-msgstr ""
+msgstr "{0} cours"
 
 #: frontend/src/pages/Home/Streak.vue:19
 #, python-brace-format
 msgid "{0} day streak"
-msgstr ""
+msgstr "{0} jours d'affilée"
 
 #: frontend/src/pages/Home/Streak.vue:35 frontend/src/pages/Home/Streak.vue:43
 #, python-brace-format
 msgid "{0} days"
-msgstr ""
+msgstr "{0} jours"
 
 #: frontend/src/components/CourseReviews.vue:213
 #: frontend/src/utils/dashboard/studentSheet.ts:29
@@ -17656,7 +17656,7 @@ msgstr "Heure de fin ({0})"
 #: frontend/src/components/CourseCardOverlay.vue:109
 #, python-brace-format
 msgid "{0} enrolled"
-msgstr ""
+msgstr "{0} inscrits"
 
 #: frontend/src/pages/Courses/CourseDashboard.vue:210
 #, python-brace-format
@@ -17833,7 +17833,7 @@ msgstr ""
 #: frontend/src/pages/Programs/ProgramEnrollment.vue:62
 #, python-brace-format
 msgid "{0} lessons"
-msgstr ""
+msgstr "{0} leçons"
 
 #: frontend/src/utils/quizQuestion.js:95
 msgid "{0} marks"
@@ -17843,7 +17843,7 @@ msgstr "{0} points"
 #: frontend/src/pages/Programs/StudentPrograms.vue:43
 #, python-brace-format
 msgid "{0} members"
-msgstr ""
+msgstr "{0} membres"
 
 #: lms/lms/utils.py:767
 msgid "{0} mentioned you in a comment"
@@ -18019,7 +18019,7 @@ msgstr "{0} question(s) supprimée(s) avec succès"
 #: frontend/src/components/CourseCardOverlay.vue:140
 #, python-brace-format
 msgid "{0} quiz topics"
-msgstr ""
+msgstr "{0} quiz"
 
 #: frontend/src/pages/Quizzes.vue:161
 msgid "{0} quizzes deleted successfully"
@@ -18145,7 +18145,7 @@ msgstr ""
 #: frontend/src/components/Quiz.vue:945
 #, python-brace-format
 msgid "{0} unattempted"
-msgstr ""
+msgstr "{0} sans réponse"
 
 #: frontend/src/components/Modals/EvaluationModal.vue:205
 msgid "{0} until {1} on {2}"
@@ -18238,7 +18238,7 @@ msgstr ""
 #: frontend/src/pages/Programs/StudentPrograms.vue:52
 #, python-brace-format, python-format
 msgid "{0}% completed"
-msgstr ""
+msgstr "{0} % terminé"
 
 #: frontend/src/pages/Batches/components/BatchStudentRowCell.vue:62
 #: frontend/src/pages/Courses/components/StudentRowCell.vue:76
@@ -18285,7 +18285,7 @@ msgstr ""
 #: frontend/src/components/Quiz.vue:1896
 #, python-brace-format
 msgid "{0}. Remaining: {1}"
-msgstr ""
+msgstr "{0}. Restant : {1}"
 
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:154
 msgid "{0}: {1} cannot be changed from {2} to {3} after enrollment."
