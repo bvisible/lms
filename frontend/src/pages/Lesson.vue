@@ -1006,13 +1006,33 @@ const onSecureVideoEnded = (): void => {
 //// Neoffice — the films of the page (not the one of the enlarged view, which reports to its own film of the page).
 const pageFilms = (): HTMLVideoElement[] =>
 	Array.from(document.querySelectorAll('video')).filter((v) => !v.closest('.neo-video-viewer'))
+//// Neoffice — the films watched to their end, on this visit or on an earlier one: such a film is put back at its start, so its
+//// position no longer says it was watched.
+const watchedFilms = new WeakSet<HTMLVideoElement>()
+const pageFilmsAllWatched = (): boolean =>
+	allFilmsWatched(
+		pageFilms().map((film) =>
+			watchedFilms.has(film) ? { currentTime: film.duration, duration: film.duration } : film
+		)
+	)
+//// Neoffice — the same file on another address of the same school (its own domain, the server's) is the same film; upstream compares
+//// whole addresses, so the learner had to watch it again.
+const isSameFilm = (one: string, other: string): boolean => {
+	if (one === other) return true
+	try {
+		const [a, b] = [new URL(one), new URL(other)]
+		return a.pathname.startsWith('/files/') && a.pathname === b.pathname
+	} catch {
+		return false
+	}
+}
 const getVideoDetails = (): WatchedVideo[] => {
 	const details: WatchedVideo[] = []
 	const videos = document.querySelectorAll('video')
 	if (videos.length > 0) {
 		videos.forEach((video) => {
 			//// Neoffice — only when ALL the films of the lesson are watched (upstream: this one is enough).
-			if (isVideoComplete(video.currentTime, video.duration) && allFilmsWatched(pageFilms())) markProgress()
+			if (isVideoComplete(video.currentTime, video.duration) && pageFilmsAllWatched()) markProgress()
 			details.push({
 				source: video.src,
 				watch_time: video.currentTime,
@@ -1142,7 +1162,13 @@ const getPlyrSource = async () => {
 
 const updateVideoWatchDuration = () => {
 	if (lesson.data.videos && lesson.data.videos.length > 0) {
-		lesson.data.videos.forEach((video: WatchedVideo) => {
+		//// Neoffice — `watch_time` is a Data field: the server sends text ("79.36"), which isVideoComplete() refuses, so a film
+		//// watched on an earlier visit never released the lesson and its quiz could not finish it. To remove if upstream sends a number.
+		const stored: WatchedVideo[] = lesson.data.videos.map((video: WatchedVideo) => ({
+			...video,
+			watch_time: Number(video.watch_time) || 0,
+		}))
+		stored.forEach((video) => {
 			if (
 				video.source.includes('youtube') ||
 				video.source.includes('vimeo') ||
@@ -1158,12 +1184,12 @@ const updateVideoWatchDuration = () => {
 }
 
 const attachVideoEndedListeners = () => {
-	const onVideoEnded = () => {
+	const onVideoEnded = (event?: Event) => {
 		//// Neoffice — a lesson with several films is validated at the end of the last one, not of the first (upstream: any film).
 		//// The films are the page's <video> elements: a lesson whose players are all iframes (YouTube, Vimeo, Bunny Stream)
 		//// has none, and the end of its player completes it, as upstream does.
-		const films = pageFilms()
-		if (!films.length || allFilmsWatched(films)) markProgress()
+		if (event?.target instanceof HTMLVideoElement) watchedFilms.add(event.target)
+		if (!pageFilms().length || pageFilmsAllWatched()) markProgress()
 		trackVideoWatchDuration()
 	}
 
@@ -1176,7 +1202,7 @@ const attachVideoEndedListeners = () => {
 
 	plyrSources.value.forEach((plyrSource) => {
 		if (!plyrSource._lmsEndedAttached) {
-			plyrSource.on('ended', onVideoEnded)
+			plyrSource.on('ended', () => onVideoEnded())
 			plyrSource.on('statechange', (event) => {
 				if (event.detail?.code === 0) onVideoEnded()
 			})
@@ -1222,20 +1248,27 @@ const completePlayerIfWatched = (
 	})
 }
 
+//// Neoffice — an uploaded film watched on an earlier visit counts, but the lesson waits for the others (upstream: one is enough).
+const completeIfFilmWatched = (film: HTMLVideoElement, watchTime: number): void => {
+	if (!isVideoComplete(watchTime, film.duration)) return
+	watchedFilms.add(film)
+	if (pageFilmsAllWatched()) markProgress()
+}
+
 const updateVideoTime = (video: WatchedVideo): void => {
 	const videos = document.querySelectorAll('video')
 	if (videos.length > 0) {
 		videos.forEach((vid) => {
-			if (vid.src === video.source) {
+			if (isSameFilm(vid.src, video.source)) {
 				let watch_time = video.watch_time < vid.duration ? video.watch_time : 0
 				allowSkipUpTo(vid, video.watch_time)
 				if (vid.readyState >= 1) {
 					vid.currentTime = watch_time
-					completeIfWatched(video.watch_time, vid.duration)
+					completeIfFilmWatched(vid, video.watch_time)
 				} else {
 					vid.addEventListener('loadedmetadata', () => {
 						vid.currentTime = watch_time
-						completeIfWatched(video.watch_time, vid.duration)
+						completeIfFilmWatched(vid, video.watch_time)
 					})
 				}
 			}

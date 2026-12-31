@@ -312,7 +312,7 @@ describe('an enforced video resumed at its end', () => {
 describe('an uploaded video already loaded when resumed', () => {
 	const SRC = 'https://example.com/files/intro.mp4'
 
-	const resumeUploadedAt = async (watchTime: number) => {
+	const resumeUploadedAt = async (watchTime: number | string, source = SRC) => {
 		const video = document.createElement('video')
 		video.src = SRC
 		Object.defineProperty(video, 'readyState', { value: 1 })
@@ -323,7 +323,7 @@ describe('an uploaded video already loaded when resumed', () => {
 		wrapper = await mountLesson()
 		findResource('lms.lms.utils.get_lesson').data = {
 			...enrolledLesson,
-			videos: [{ source: SRC, watch_time: watchTime }],
+			videos: [{ source, watch_time: watchTime }],
 		}
 		await flushPromises()
 	}
@@ -340,6 +340,74 @@ describe('an uploaded video already loaded when resumed', () => {
 		await resumeUploadedAt(40)
 		markLessonProgress()
 		expect(markCalls()).toHaveLength(0)
+	})
+
+	//// Neoffice — `watch_time` is a Data field: the server sends text. The tests above pass a number, which it never does.
+	it('reads the watch time as the server sends it, a text', async () => {
+		await resumeUploadedAt('100.0')
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('still holds completion on a text that says part-way through', async () => {
+		await resumeUploadedAt('40.5')
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(0)
+	})
+
+	//// Neoffice — the same school answers on two addresses: a film watched on one is watched on the other.
+	it('knows the film again on the other address of the same school', async () => {
+		await resumeUploadedAt('100.0', 'https://learn.example.org/files/intro.mp4')
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('does not take another film for this one', async () => {
+		await resumeUploadedAt('100.0', 'https://example.com/files/other.mp4')
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(0)
+	})
+})
+
+//// Neoffice — a lesson may hold two films (the presentation of the course, then its own): it is finished when both are watched,
+//// whatever the visit on which each one was.
+describe('a lesson with two uploaded films, one watched on an earlier visit', () => {
+	const film = (name: string): HTMLVideoElement => {
+		const video = document.createElement('video')
+		video.src = `https://example.com/files/${name}.mp4`
+		Object.defineProperty(video, 'readyState', { value: 1 })
+		Object.defineProperty(video, 'duration', { value: 100 })
+		document.body.appendChild(video)
+		return video
+	}
+	const comeBack = async (): Promise<HTMLVideoElement> => {
+		film('presentation')
+		const second = film('lesson')
+		settings.data = { enforce_video_completion: 1 }
+		players.list = []
+		wrapper = await mountLesson()
+		findResource('lms.lms.utils.get_lesson').data = {
+			...enrolledLesson,
+			videos: [{ source: 'https://example.com/files/presentation.mp4', watch_time: '100.0' }],
+		}
+		await flushPromises()
+		return second
+	}
+
+	afterEach(() => (document.body.innerHTML = ''))
+
+	it('waits for the second film', async () => {
+		await comeBack()
+		expect(findResource(SAVE_PROGRESS).submit).not.toHaveBeenCalled()
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(0)
+	})
+
+	it('is finished at the end of the second one, without the first again', async () => {
+		const second = await comeBack()
+		second.currentTime = 100
+		second.dispatchEvent(new Event('ended'))
+		expect(findResource(SAVE_PROGRESS).submit).toHaveBeenCalled()
 	})
 })
 
