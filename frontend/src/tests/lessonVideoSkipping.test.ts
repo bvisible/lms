@@ -47,6 +47,13 @@ describe('the {{ Video }} macro', () => {
 		video.dispatchEvent(new Event('seeking'))
 		expect(video.currentTime).toBe(0)
 	})
+
+	//// Neoffice — Lesson.vue records who watched which film, and resumes it, by `video.src`: with the address on a <source> it was
+	//// empty, and the server refused the record.
+	it('carries the address the watch record is kept under', () => {
+		const video = mountMacro().get('video').element as HTMLVideoElement
+		expect(video.src).toMatch(/\/files\/intro\.mp4$/)
+	})
 })
 
 describe('VideoBlock', () => {

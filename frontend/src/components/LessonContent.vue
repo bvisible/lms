@@ -60,17 +60,20 @@
 			     (lessonVideoViewer.ts) is what enlarges it. Upstream now wraps the film in a bordered box (`my-5 rounded-7 border`);
 			     this branch keeps the look validated on 10 October instead. On 16 upstream drops the border and keeps the box. -->
 			<!-- //// Neoffice — the `style` attribute below is that look. -->
+			<!-- //// Neoffice — the address is on the <video>, not on a <source> inside it as upstream: Lesson.vue reads `video.src`, which stays
+			     empty with a <source>. The record of who watched the film then went out without the film and the server refused it, the
+			     film never resumed where the learner stopped, and a film that failed to load raised no `error` on the <video>. Drop at the
+			     merge once upstream reads `currentSrc`. -->
 			<video
 				:ref="guardMacroVideo"
+				:src="safeUrl(getId(block))"
 				controls
 				width="100%"
 				class="block w-full"
 				controlsList="nodownload"
 				oncontextmenu="return false;"
 				style="display: block; width: 100%; margin: 24px 0; border-radius: 10px"
-			>
-				<source :src="safeUrl(getId(block))" type="video/mp4" />
-			</video>
+			></video>
 		</div>
 		<div v-else-if="block.includes('{{ PDF')">
 			<PdfBlock v-if="inlinePdf" :file="getId(block)" />
