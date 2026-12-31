@@ -1,1 +1,0 @@
-export{n as default}from"./AnnouncementForm-C6KLBc2l.js";
