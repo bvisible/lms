@@ -64,6 +64,7 @@
 			     empty with a <source>. The record of who watched the film then went out without the film and the server refused it, the
 			     film never resumed where the learner stopped, and a film that failed to load raised no `error` on the <video>. Drop at the
 			     merge once upstream reads `currentSrc`. -->
+			<!-- //// Neoffice — see the block marker above: video src moved -->
 			<video
 				:ref="guardMacroVideo"
 				:src="safeUrl(getId(block))"
@@ -74,6 +75,7 @@
 				oncontextmenu="return false;"
 				style="display: block; width: 100%; margin: 24px 0; border-radius: 10px"
 			></video>
+			<!-- //// Neoffice — see the block marker above: video src moved -->
 		</div>
 		<div v-else-if="block.includes('{{ PDF')">
 			<PdfBlock v-if="inlinePdf" :file="getId(block)" />
