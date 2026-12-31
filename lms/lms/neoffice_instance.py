@@ -25,7 +25,9 @@ Two ways to host a course (see the plan: Obsidian Neoffice/Formations-LMS/19):
   the person's rights are checked by the hub at every click, never here.
 
 Whatever the way, a link is only built for a desk path of a doctype (`/app/<doctype>`,
-`/app/<doctype>/new`, `/app/<doctype>/view/list`), and an instance only if its address is an https
+`/app/<doctype>/new`, `/app/<doctype>/view/list`), with one query accepted, `?learn=<id of a guided tutorial>`: the
+desk plays that tutorial as it opens (nora_learn_popup.js), which is how a lesson gives its exercise. The id names a
+tutorial the instance already holds, so the lesson still carries no data to it. An instance only if its address is an https
 origin in the list of allowed domains (`site_config.json`: `neoffice_lms_allowed_domains`, by default
 `.neoffice.me` and `.neoffice.ch`).
 """
@@ -36,7 +38,9 @@ import frappe
 from frappe import _
 
 # Same rules as frontend/src/utils/instanceLink.ts (unit-tested on both sides).
-PATH_RE = re.compile(r"^/app/[a-z0-9][a-z0-9_-]{0,60}(?:/(?:new|view/(?:list|report|kanban)))?$")
+PATH_RE = re.compile(
+	r"^/app/[a-z0-9][a-z0-9_-]{0,60}(?:/(?:new|view/(?:list|report|kanban)))?(?:\?learn=[a-z0-9][a-z0-9-]{0,99})?$"
+)
 ORIGIN_RE = re.compile(r"^https://[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9][a-z0-9-]{0,62}){1,4}$")
 DEFAULT_ALLOWED_DOMAINS = (".neoffice.me", ".neoffice.ch")
 
@@ -155,7 +159,8 @@ def open_instance(instance: str = None, path: str = None):
 		if not is_allowed_path(path) or instance not in {o["instance"] for o in fiduciary_options()}:
 			raise frappe.PermissionError
 		for method in frappe.get_hooks("neoffice_lms_fiduciary_open") or []:
-			url = frappe.get_attr(method)(instance, path)
+			# The screen without its guided exercise: the staff of a firm must not practise in a client's real books.
+			url = frappe.get_attr(method)(instance, path.split("?")[0])
 			# The hub's own link into a client's instance: https, and the signed-login door of the instance.
 			if isinstance(url, str) and url.startswith("https://") and "/api/method/neoffice_theme.sso.sso_login?" in url:
 				frappe.local.response["type"] = "redirect"

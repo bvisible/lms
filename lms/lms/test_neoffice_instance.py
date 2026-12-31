@@ -13,10 +13,23 @@ class TestInstanceLinkAddress(UnitTestCase):
 			frappe.conf.pop(key, None)
 
 	def test_path_is_a_desk_path_of_a_doctype(self):
-		for path in ("/app/item", "/app/item/new", "/app/nora-demo/new", "/app/quotation/view/list"):
+		for path in (
+			"/app/item",
+			"/app/item/new",
+			"/app/nora-demo/new",
+			"/app/quotation/view/list",
+			"/app/customer?learn=creer-client",
+			"/app/customer/view/list?learn=creer-client",
+		):
 			self.assertTrue(ni.is_allowed_path(path), path)
 		for path in (
 			"/app/item?x=1",
+			"/app/customer?learn=",
+			"/app/customer?learn=creer-client&customer_name=x",
+			"/app/customer?customer_name=x&learn=creer-client",
+			"/app/customer?learn=../user",
+			"/app/customer?learn=creer client",
+			"/app?learn=creer-client",
 			"/app/item#a",
 			"/app/item/DOC-1",
 			"/api/method/frappe.ping",
@@ -147,6 +160,12 @@ class TestFiduciaryDoor(UnitTestCase):
 		self.assertEqual(self.calls, [("SRV-9001", "/app/nora-demo/new")])
 		self.assertEqual(frappe.local.response["type"], "redirect")
 		self.assertEqual(frappe.local.response["location"], self.LINK)
+
+	def test_a_guided_exercise_is_never_played_in_a_clients_books(self):
+		with self.hooks():
+			frappe.set_user("Administrator")
+			ni.open_instance("SRV-9001", "/app/customer?learn=creer-client")
+		self.assertEqual(self.calls, [("SRV-9001", "/app/customer")])
 
 	def test_a_client_the_hub_did_not_offer_this_person_is_never_opened(self):
 		with self.hooks():

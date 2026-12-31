@@ -5,7 +5,8 @@
 //// never from the lesson, never from the address of the page.
 //// Rules (the server applies the same ones and has the last word):
 ////  - the path is a desk path of a doctype, a new document or a list, nothing else (`/app/<doctype>`, `/app/<doctype>/new`,
-////    `/app/<doctype>/view/list`), with no query string and no fragment: a lesson cannot carry data to the instance;
+////    `/app/<doctype>/view/list`), with no fragment and one query only, `?learn=<id of a guided tutorial>`: the desk plays that
+////    tutorial as it opens, which is how a lesson gives its exercise. A lesson still cannot carry data to the instance;
 ////  - the base is an https origin with no path, taken from the learner's registered instance (or empty when the course lives on
 ////    the instance itself: the link is then relative to the same site);
 ////  - for the staff of an accounting firm (one Neoffice per client) the link goes through the hub, which checks the mandate and
@@ -20,9 +21,9 @@ export interface InstanceLinkMacro {
 const MACRO_RE =
 	/\{\{\s*InstanceLink\(\s*(["'])(.*?)\1\s*,\s*(["'])(.*?)\3\s*\)\s*\}\}/s
 
-// /app/<doctype>[/new | /view/list | /view/report | /view/kanban] : lowercase words and hyphens, as the desk writes a doctype.
+// /app/<doctype>[/new | /view/list | /view/report | /view/kanban][?learn=<tutorial>] : lowercase words and hyphens, as the desk writes a doctype.
 export const ALLOWED_PATH =
-	/^\/app\/[a-z0-9][a-z0-9_-]{0,60}(?:\/(?:new|view\/(?:list|report|kanban)))?$/
+	/^\/app\/[a-z0-9][a-z0-9_-]{0,60}(?:\/(?:new|view\/(?:list|report|kanban)))?(?:\?learn=[a-z0-9][a-z0-9-]{0,99})?$/
 
 // https://<host>[.<host>…] with no path, no port, no credentials.
 export const ALLOWED_ORIGIN =

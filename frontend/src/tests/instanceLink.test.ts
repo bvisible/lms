@@ -45,6 +45,8 @@ describe('isAllowedPath', () => {
 			'/app/sales-invoice/view/list',
 			'/app/quotation/view/report',
 			'/app/task/view/kanban',
+			'/app/customer?learn=creer-client',
+			'/app/customer/view/list?learn=creer-client',
 		])
 			expect(isAllowedPath(path)).toBe(true)
 	})
@@ -52,6 +54,11 @@ describe('isAllowedPath', () => {
 	it('refuses anything that could carry data or leave the desk', () => {
 		for (const path of [
 			'/app/item?name=x',
+			'/app/customer?learn=',
+			'/app/customer?learn=creer-client&customer_name=x',
+			'/app/customer?customer_name=x&learn=creer-client',
+			'/app/customer?learn=../user',
+			'/app?learn=creer-client',
 			'/app/item#top',
 			'/app/item/COURS-1',
 			'/app/item/new?item_code=x',
