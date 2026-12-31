@@ -1272,6 +1272,7 @@ const updateVideoTime = (video: WatchedVideo): void => {
 					completeIfFilmWatched(vid, video.watch_time)
 				} else {
 					vid.addEventListener('loadedmetadata', () => {
+						//// Neoffice — see the block marker above: same poster-on-seek-0 fix, for the branch where metadata loads later (1555cd763 "fix(lessons): a watched film keeps its poster, and a learner's screens speak French").
 						if (watch_time > 0) vid.currentTime = watch_time
 						//// Neoffice — see the marker above: same completeIfFilmWatched reason, for the branch where metadata loads later.
 						completeIfFilmWatched(vid, video.watch_time)
