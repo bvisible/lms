@@ -186,7 +186,11 @@ class TestAccounts(UnitTestCase):
 	def test_where_a_learner_is_sent(self):
 		self.assertEqual(ne.safe_next("/lms/courses/bien-demarrer-avec-neoffice"), "/lms/courses/bien-demarrer-avec-neoffice")
 		self.assertEqual(ne.safe_next("/lms"), "/lms")
-		for path in (None, "", "/app", "//evil.example", "https://evil.example", "/lms/../app", "/lms//x", "lms", "/lmsx", "/lms/?x=1"):
+		self.assertEqual(ne.safe_next("/lms/courses/caf%C3%A9"), "/lms/courses/caf%C3%A9")
+		elsewhere = ("/app", "//evil.example", "https://evil.example", "/lms/../app", "/lms//x", "lms", "/lmsx", "/lms/?x=1")
+		# the browser reads %2e%2e as « .. »: /lms/%2e%2e/app is /app
+		encoded = ("/lms/%2e%2e/app", "/lms/%2E./app", "/lms/%2f/evil.example", "/lms/%5cevil.example")
+		for path in (None, "", *elsewhere, *encoded):
 			self.assertEqual(ne.safe_next(path), "/lms", path)
 
 	def test_the_instance_url_of_a_linked_learner_comes_from_its_row(self):

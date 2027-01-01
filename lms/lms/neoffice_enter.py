@@ -44,6 +44,7 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import unquote
 
 import frappe
 from frappe import _
@@ -264,9 +265,12 @@ def ensure_learner(claims: dict) -> str:
 
 
 def safe_next(path) -> str:
-	"""Where to send the learner: an address of the LMS, and the LMS home otherwise."""
-	if isinstance(path, str) and len(path) <= 200 and "//" not in path and ".." not in path and NEXT_RE.match(path):
-		return path
+	"""Where to send the learner: an address of the LMS, and the LMS home otherwise. Read as the browser will read it: it takes
+	``/lms/%2e%2e/app`` for ``/app``."""
+	if isinstance(path, str) and len(path) <= 200 and NEXT_RE.match(path):
+		read = unquote(path)
+		if "//" not in read and ".." not in read and "\\" not in read:
+			return path
 	return DEFAULT_NEXT
 
 
