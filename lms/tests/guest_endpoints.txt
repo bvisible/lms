@@ -38,6 +38,7 @@ lms.lms.utils.get_reviews
 lms.lms.neoffice_catalogue.get_course_categories
 lms.lms.neoffice_commerce.add_offer_to_cart
 lms.lms.neoffice_commerce.get_shop_route
+# //// Neoffice — see the block marker above: my_standing guest access
 lms.lms.neoffice_base_course.my_standing
 lms.lms.neoffice_enter.enter
 lms.lms.neoffice_enter.leave
