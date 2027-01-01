@@ -12,16 +12,15 @@
 
 """Single sign-on of a customer's employee into the courses of this site.
 
-Token: ``<base64url(json)>.<hex hmac-sha256(json, secret of the instance)>`` where the secret is the
-instance's ``sso_secret`` (the one the hub already holds to open the instances for the fiduciaries), and
-the json is::
+Token: ``<base64url(json)>.<hex hmac-sha256(json, secret of the instance)>`` where the secret is the one the
+hub gave that instance for the courses and for nothing else, and the json is::
 
     {"v": 1, "purpose": "lms-enter", "iss": "example.neoffice.me", "sub": "jean@client.ch",
      "name": "Jean Dupont", "customer": "Example SA", "models": ["Compta"], "source": "instance",
      "iat": 1790000000, "exp": 1790000060, "jti": "<32 hex>"}
 
-- ``purpose`` keeps this token apart from the others signed with the same secret (the hub's tokens that
-  open an instance have no such claim and are refused here, and this one is refused by the instance);
+- ``purpose`` keeps the tokens signed with that secret apart (an entry, a departure, the progress of the team), and
+  refuses a token made for another door (the hub's tokens that open an instance have no such claim);
 - ``iss`` is the host of the instance; it is read BEFORE the signature only to find the secret to check the
   signature with, and the instance can therefore only speak for itself;
 - the account is ``<local>+<label>-<4 hex of the host>@<domain>``: the same mailbox, one account per
@@ -33,7 +32,7 @@ The way out: when a person's account is disabled or deleted on the instance, the
 signed by the same instance switches it back on, but only if the instance was the one to switch it off.
 
 Where the secret of an instance comes from: the hook ``neoffice_lms_instance_secret`` (a function taking
-the host; the hub's app answers from its Cloud Instance), then ``site_config.json``'s
+the host; the hub's app answers with the credential it derives for that instance), then ``site_config.json``'s
 ``neoffice_lms_instance_secrets`` (``{"host": "secret"}``, enough for a test).
 """
 
@@ -94,7 +93,7 @@ def sign_token(secret: str, payload: dict) -> str:
 
 
 def instance_secret(host: str) -> str | None:
-	"""The ``sso_secret`` of an instance, from the hub's app (hook), then from this site's configuration."""
+	"""The secret an instance signs with, from the hub's app (hook), then from this site's configuration."""
 	for method in frappe.get_hooks("neoffice_lms_instance_secret") or []:
 		secret = frappe.get_attr(method)(host)
 		if secret:

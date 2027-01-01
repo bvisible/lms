@@ -7,6 +7,16 @@ from frappe.tests import UnitTestCase
 from lms.lms import neoffice_instance as ni
 
 
+def the_hub_knows(is_instance):
+	"""The hook `neoffice_lms_is_instance`, answered by this function for the time of a test."""
+	globals()["IS_INSTANCE"] = is_instance
+	hooks = {"neoffice_lms_is_instance": [f"{__name__}.IS_INSTANCE"]}
+	original = frappe.get_hooks
+	return unittest_patch.object(
+		frappe, "get_hooks", lambda name=None, *a, **k: hooks[name] if name in hooks else original(name, *a, **k)
+	)
+
+
 class TestInstanceLinkAddress(UnitTestCase):
 	def tearDown(self):
 		for key in ("neoffice_lms_mode", "neoffice_lms_allowed_domains"):
@@ -67,6 +77,26 @@ class TestInstanceLinkAddress(UnitTestCase):
 		frappe.conf["neoffice_lms_allowed_domains"] = [".client-example.ch"]
 		self.assertEqual(ni.clean_origin("https://erp.client-example.ch"), "https://erp.client-example.ch")
 		self.assertIsNone(ni.clean_origin("https://example.neoffice.me"))
+
+	def test_an_instance_on_its_own_domain_is_known_by_the_hubs_app(self):
+		"""A customer who moved their Neoffice to their own domain: no list of domains names it, the hub's app does."""
+		asked = []
+
+		def is_instance(host):
+			asked.append(host)
+			return host == "erp.client-example.ch"
+
+		with the_hub_knows(is_instance):
+			self.assertEqual(ni.clean_origin("https://erp.client-example.ch"), "https://erp.client-example.ch")
+			self.assertEqual(ni.build_url("https://erp.client-example.ch", "/app/item"), "https://erp.client-example.ch/app/item")
+			self.assertIsNone(ni.clean_origin("https://evil.example"))
+			self.assertIsNone(ni.clean_origin("https://erp.client-example.ch.evil.example"))
+			# What is not the https origin of a host never reaches the hub's app, nor does an address of the list.
+			del asked[:]
+			for url in ("http://erp.client-example.ch", "https://erp.client-example.ch/app", "https://erp.client-example.ch:8000", ""):
+				self.assertIsNone(ni.clean_origin(url), url)
+			self.assertEqual(ni.clean_origin("https://example.neoffice.me"), "https://example.neoffice.me")
+			self.assertEqual(asked, [])
 
 	def test_build_url(self):
 		self.assertEqual(ni.build_url("", "/app/item/new"), "/app/item/new")

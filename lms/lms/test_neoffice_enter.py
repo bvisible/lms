@@ -71,6 +71,17 @@ class TestVerifyToken(UnitTestCase):
 		for host in ("EXAMPLE.neoffice.me", "example.neoffice.me/x", "example.neoffice.me:8000", "neoffice.me", ""):
 			self.refused(self.sign(claims(iss=host)), "unknown or refused instance")
 
+	def test_an_instance_on_its_own_domain_speaks_for_itself_once_the_hub_knows_it(self):
+		from lms.lms.test_neoffice_instance import the_hub_knows
+
+		own = "erp.client-example.ch"
+		frappe.conf["neoffice_lms_instance_secrets"][own] = SECRET
+		self.refused(self.sign(claims(iss=own)), "unknown or refused instance")
+		with the_hub_knows(lambda host: host == own):
+			self.assertEqual(ne.verify_token(self.sign(claims(iss=own)))["iss"], own)
+			self.refused(self.sign(claims(iss=own), secret="another-secret"), "invalid signature")
+			self.refused(self.sign(claims(iss="erp.stranger-example.ch")), "unknown or refused instance")
+
 	def test_a_token_of_another_purpose_is_refused(self):
 		for over in ({"purpose": "other"}, {"purpose": None}, {"v": 2}, {"v": None}):
 			exc = self.refused(self.sign(claims(**over)), "not an lms-enter token")
@@ -130,6 +141,21 @@ class TestAccounts(UnitTestCase):
 		self.assertEqual(again, user)
 		self.assertEqual(frappe.db.count("Neoffice External Learner", {"instance": HOST}), 1)
 		self.assertEqual(frappe.db.get_value("Neoffice External Learner", row.name, "customer"), "Example SA 2")
+
+	def test_the_people_of_an_instance_on_its_own_domain_get_their_row_and_their_links(self):
+		from lms.lms import neoffice_instance
+		from lms.lms.test_neoffice_instance import the_hub_knows
+
+		own = "erp.client-example.ch"
+		frappe.conf["neoffice_lms_instance_secrets"][own] = SECRET
+		original = frappe.session.user
+		with the_hub_knows(lambda host: host == own):
+			user = ne.ensure_learner(ne.verify_token(ne.sign_token(SECRET, claims(iss=own))))
+			try:
+				frappe.set_user(user)
+				self.assertEqual(neoffice_instance.get_instance_base(), {"mode": "linked", "base": f"https://{own}"})
+			finally:
+				frappe.set_user(original)
 
 	def test_an_account_the_site_already_had_is_never_taken_over(self):
 		name = ne.portal_user_name("staff@client-example.ch", HOST)

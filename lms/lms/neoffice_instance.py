@@ -29,7 +29,8 @@ Whatever the way, a link is only built for a desk path of a doctype (`/app/<doct
 desk plays that tutorial as it opens (nora_learn_popup.js), which is how a lesson gives its exercise. The id names a
 tutorial the instance already holds, so the lesson still carries no data to it. An instance only if its address is an https
 origin in the list of allowed domains (`site_config.json`: `neoffice_lms_allowed_domains`, by default
-`.neoffice.me` and `.neoffice.ch`).
+`.neoffice.me` and `.neoffice.ch`), or the address of an instance the hub's app knows (hook `neoffice_lms_is_instance`): a
+customer may have moved their Neoffice to their own domain, which no list names.
 """
 
 import re
@@ -57,6 +58,11 @@ def allowed_domains() -> tuple:
 	return DEFAULT_ALLOWED_DOMAINS
 
 
+def is_known_instance(host: str) -> bool:
+	"""Whether the hub's app says that one of its instances answers on this host; False where no app answers the hook."""
+	return any(frappe.get_attr(method)(host) for method in frappe.get_hooks("neoffice_lms_is_instance") or [])
+
+
 def is_allowed_path(path) -> bool:
 	return isinstance(path, str) and bool(PATH_RE.match(path))
 
@@ -65,8 +71,8 @@ def clean_origin(url) -> str | None:
 	"""The https origin of a registered instance address, or None if it is not acceptable.
 
 	Accepts `https://example.neoffice.me` and `https://example.neoffice.me/` (a trailing slash is removed);
-	refuses http, a path, a port, credentials, an address that is not under an allowed domain, and a
-	look-alike (`example.neoffice.me.evil` does not end with `.neoffice.me`).
+	refuses http, a path, a port, credentials, an address that is neither under an allowed domain nor the one of an
+	instance the hub's app knows, and a look-alike (`example.neoffice.me.evil` does not end with `.neoffice.me`).
 	"""
 	if not isinstance(url, str):
 		return None
@@ -74,9 +80,9 @@ def clean_origin(url) -> str | None:
 	if not ORIGIN_RE.match(origin):
 		return None
 	host = origin[len("https://") :]
-	if not any(host.endswith(domain) and len(host) > len(domain) for domain in allowed_domains()):
-		return None
-	return origin
+	if any(host.endswith(domain) and len(host) > len(domain) for domain in allowed_domains()):
+		return origin
+	return origin if is_known_instance(host) else None
 
 
 def build_url(base: str, path: str) -> str | None:
