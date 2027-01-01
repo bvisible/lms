@@ -80,6 +80,7 @@ after_install = [
 	"lms.lms.neoffice_video.setup_custom_fields",
 	"lms.lms.neoffice_commerce.setup_custom_fields",
 	"lms.lms.neoffice_commerce.setup_cart_fields",
+	"lms.lms.neoffice_base_course.setup_custom_fields",
 	"lms.install.after_install",
 	"lms.lms.connector.ensure_gateway_client",
 ]
@@ -108,7 +109,7 @@ after_migrate = [
 	# Also on migrate: a site that already has Learning gets the client from an update, and a
 	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
 	"lms.lms.connector.ensure_gateway_client",
-	# //// Neoffice — three entries added to upstream's after_migrate (36c69d63, d3b10e3f,
+	# //// Neoffice — four entries added to upstream's after_migrate (36c69d63, d3b10e3f,
 	# //// 5213816b). They create the custom fields our code reads: the LMS Enrollment access
 	# //// dates, Item.lms_course / lms_access_months, and the chosen-offer marker carried by
 	# //// the Quotation / Sales Order / Sales Invoice items. Upstream knows none of them.
@@ -119,6 +120,8 @@ after_migrate = [
 	"lms.lms.neoffice_commerce.setup_custom_fields",
 	# Neoffice: le marquage de la durée choisie, sur les trois documents du panier
 	"lms.lms.neoffice_commerce.setup_cart_fields",
+	# Neoffice: LMS Settings > « Base course », on the site the customers' Neoffice come to
+	"lms.lms.neoffice_base_course.setup_custom_fields",
 ]
 
 # Desk Notifications

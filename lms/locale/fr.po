@@ -19419,6 +19419,18 @@ msgstr "Vidéos (Infomaniak VOD)"
 msgid "Where the lesson videos are hosted. Leave empty to keep whatever is in the site configuration — filling these takes over. The three values come from the Infomaniak manager: Streaming / VOD gives the channel and the account, and the API tokens of your profile give the key."
 msgstr "Où sont hébergées les vidéos des leçons. Laissez vide pour garder ce que contient la configuration du site — remplir ici prend le dessus. Les trois valeurs viennent du manager Infomaniak : Streaming / VOD donne le canal et le compte, les jetons d'API de votre profil donnent la clé."
 
+#: lms/lms/neoffice_base_course.py
+msgid "Courses of the customers"
+msgstr "Formations des clients"
+
+#: lms/lms/neoffice_base_course.py
+msgid "Base course"
+msgstr "Formation de base"
+
+#: lms/lms/neoffice_base_course.py
+msgid "Shown on the home page of each employee of a customer until they have finished it, once it is published."
+msgstr "Affichée sur la page d'accueil de chaque employé d'un client tant qu'il ne l'a pas terminée, dès sa publication."
+
 #: lms/lms/neoffice_commerce.py
 msgid "Infomaniak video channel"
 msgstr "Canal vidéo Infomaniak"
