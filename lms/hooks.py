@@ -80,6 +80,9 @@ after_install = [
 	"lms.lms.neoffice_video.setup_custom_fields",
 	"lms.lms.neoffice_commerce.setup_custom_fields",
 	"lms.lms.neoffice_commerce.setup_cart_fields",
+	# //// Neoffice — the Base course custom field (LMS Settings) must exist on a fresh
+	# //// install too, not only after a later migrate (5cd8309d7 "feat(neoffice): the base
+	# //// course, and where one person of an instance stands in it").
 	"lms.lms.neoffice_base_course.setup_custom_fields",
 	"lms.install.after_install",
 	"lms.lms.connector.ensure_gateway_client",
@@ -120,6 +123,9 @@ after_migrate = [
 	"lms.lms.neoffice_commerce.setup_custom_fields",
 	# Neoffice: le marquage de la durée choisie, sur les trois documents du panier
 	"lms.lms.neoffice_commerce.setup_cart_fields",
+	# //// Neoffice — same field, kept in after_migrate too so a site that already installed
+	# //// the app before this feature still gets it on its next migrate (5cd8309d7 "feat(neoffice):
+	# //// the base course, and where one person of an instance stands in it").
 	# Neoffice: LMS Settings > « Base course », on the site the customers' Neoffice come to
 	"lms.lms.neoffice_base_course.setup_custom_fields",
 ]
