@@ -134,7 +134,7 @@ def standing_of(instance: str, email: str) -> dict | None:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=120, seconds=60, ip_based=True)
-def my_standing(t: str = None):
+def my_standing(t: str = None):  # permission-check: ok the signature of the instance is the right
 	"""Where the person named by ``t`` stands in the base course: ``{"ok": true, "course": {…} or null}``."""
 	frappe.db.savepoint(neoffice_enter.SAVEPOINT)  # the one a refusal goes back to
 	signed = False
