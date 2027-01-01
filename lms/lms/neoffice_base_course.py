@@ -17,6 +17,8 @@ instances (``serves_instances``), a customer's own LMS has no use for it. A cour
 no account here, and asking does not make one.
 """
 
+from html import unescape
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.rate_limiter import rate_limit
@@ -93,10 +95,11 @@ def _shut_out(learner) -> bool:
 
 
 def standing_of(instance: str, email: str) -> dict | None:
-	"""``{title, path, lessons, done, finished}`` for one person of one instance, None when there is no course for them.
+	"""``{title, path, lessons, done, at, finished}`` for one person of one instance, None when there is no course for them.
 
 	``path`` is where the button leads: the first lesson not done once the person follows the course - the rule that locks the
-	lessons always leaves that one open -, the page of the course before, where they join it.
+	lessons always leaves that one open -, the page of the course before, where they join it. ``at`` is the place of that lesson
+	in the course, which is not ``done`` + 1 once a lesson is added before those already done.
 	"""
 	course = base_course()
 	lessons = lessons_of(course) if course else []
@@ -124,10 +127,11 @@ def standing_of(instance: str, email: str) -> dict | None:
 	if left and member and frappe.db.exists("LMS Enrollment", followed):
 		path += f"/learn/{left[0].chapter}-{left[0].position}"
 	return {
-		"title": frappe.db.get_value("LMS Course", course, "title"),
+		"title": unescape(frappe.db.get_value("LMS Course", course, "title")),  # kept with « &lt; » for « < »
 		"path": get_lms_route(path),
 		"lessons": len(lessons),
 		"done": len(lessons) - len(left),
+		"at": lessons.index(left[0]) + 1 if left else len(lessons),
 		"finished": finished,
 	}
 

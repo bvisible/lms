@@ -94,6 +94,7 @@ class TestBaseCourse(BaseTestUtils):
 				"path": f"/lms/courses/{self.course}",
 				"lessons": 4,
 				"done": 0,
+				"at": 1,
 				"finished": False,
 			},
 		)
@@ -116,9 +117,21 @@ class TestBaseCourse(BaseTestUtils):
 		self.did(user, self.lessons[2], status="Partially Complete")
 		standing = bc.standing_of(HOST, JEAN)
 		self.assertEqual((standing["done"], standing["lessons"], standing["finished"]), (2, 4, False))
+		self.assertEqual(standing["at"], 3)
 		self.assertEqual(standing["path"], f"/lms/courses/{self.course}/learn/2-1")
 		self.did(user, self.lessons[3])
 		self.assertEqual(bc.standing_of(HOST, JEAN)["path"], f"/lms/courses/{self.course}/learn/2-1")
+
+	def test_a_lesson_added_before_those_already_done_is_the_one_it_says(self):
+		"""The lesson it names is the one its path opens, not the number of those done plus one."""
+		self.jean_comes(done=(1, 2))
+		standing = bc.standing_of(HOST, JEAN)
+		self.assertEqual((standing["done"], standing["at"]), (2, 1))
+		self.assertEqual(standing["path"], f"/lms/courses/{self.course}/learn/1-1")
+
+	def test_a_title_is_read_as_it_was_written(self):
+		frappe.db.set_value("LMS Course", self.course, "title", "Sales &lt; 1 hour &amp; more")
+		self.assertEqual(bc.standing_of(HOST, JEAN)["title"], "Sales < 1 hour & more")
 
 	def test_every_lesson_done_is_finished(self):
 		self.jean_comes(done=(0, 1, 2, 3))
