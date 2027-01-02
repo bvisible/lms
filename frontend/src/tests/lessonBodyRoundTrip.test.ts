@@ -17,7 +17,8 @@ window.matchMedia ??= (() => ({
 // No dictionary to fetch from a server here.
 window.translatedMessages = {}
 
-vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
+// A video asks the settings which services are allowed (utils/embeds/config.ts).
+vi.mock('@/stores/settings', () => ({ useSettings: () => ({ settings: { data: {}, loading: false } }) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 vi.mock('@/components/QuizBlock.vue', async () => {
 	const { h } = await import('vue')
@@ -160,7 +161,9 @@ describe('what the blocks cannot hold keeps its source', () => {
 		expect(again.value).toBe('> another <b>quote</b>')
 		again.value = ' '
 		again.dispatchEvent(new Event('blur'))
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {}) // the editor says which block it drops
 		expect((await editor.save()).blocks).toHaveLength(0)
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('«lessonSource» skipped'))
 	})
 })
 

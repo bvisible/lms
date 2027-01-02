@@ -14,6 +14,7 @@
 			<SwitchRow
 				v-else
 				v-model="lesson.include_in_preview"
+				control-position="start"
 				:label="__('Include in preview')"
 				@update:modelValue="markDirty"
 			>
@@ -108,6 +109,7 @@
 	</div>
 </template>
 <script setup>
+import { redirectToLogin } from '@/utils/login'
 // The title textarea is `block` because a textarea is inline-block by default,
 // so it would sit on the parent's line box and carry its descender — 5px of
 // space under the title belonging to no rule and no gap.
@@ -139,8 +141,6 @@ import BlockEditor from '@/components/BlockEditor.vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
 import { useScreenSize } from '@/utils/composables'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
-import { seesOnboarding } from '@/utils/onboarding'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import {
 	useKeyboardShortcuts,
@@ -154,7 +154,6 @@ const editor = ref(null)
 const instructorEditor = ref(null)
 const user = inject('$user')
 const titleRef = ref(null)
-const formRef = ref(null)
 // Text fields always match :focus-visible, even on click, so the ring follows
 // the input that led to the focus: a key (Tab, or Enter on "Add Lesson") shows it.
 const titleKeyboardFocus = ref(false)
@@ -173,6 +172,7 @@ useEventListener(
 	() => (lastInputWasKeyboard = false),
 	true
 )
+const formRef = ref(null)
 
 // A lesson title is one line. The field stays a textarea so a long title wraps
 // and grows; only the explicit break is refused.
@@ -213,7 +213,6 @@ const instructorUploadContext = reactive({
 	fieldname: 'instructor_content',
 })
 const { capture } = useTelemetry()
-const { updateOnboardingStep } = useOnboarding('learning')
 
 const emit = defineEmits(['saved', 'created'])
 
@@ -322,7 +321,8 @@ defineExpose({
 onMounted(() => {
 	//// Neoffice — see lessonAutosave.ts.
 	TOUCH_EVENTS.forEach((name) => document.addEventListener(name, touchIfInEditor, true))
-	if (!user.data?.is_moderator && !user.data?.is_instructor) {
+	if (!user.data) redirectToLogin()
+	else if (!user.data.is_moderator && !user.data.is_instructor) {
 		window.location.href = '/login'
 	}
 	capture('lesson_form_opened')
@@ -397,7 +397,6 @@ function promoteDraft(name) {
 	}
 	contentUploadContext.docname = name
 	instructorUploadContext.docname = name
-	capture('lesson_created')
 	emit('created', { name, chapter: draftChapter })
 	// Typed while the create was in flight.
 	if (lesson.title.trim() !== createdTitle) isDirty.value = true
@@ -739,9 +738,6 @@ const linkLesson = (lessonName) =>
 		{ lesson: lessonName },
 		{
 			onSuccess() {
-				if (seesOnboarding(user.data))
-					updateOnboardingStep('create_first_lesson')
-
 				toast.success(__('Lesson created successfully'))
 				isDirty.value = false
 				emit('saved', { isNew: true })

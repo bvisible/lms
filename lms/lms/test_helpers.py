@@ -1,5 +1,4 @@
 import json
-import unittest  # //// Neoffice — for skip_on_frappe_v15 below
 
 # //// Neoffice — contextmanager import is used by guards_enforced() below too (fcd22f0f "test(security): prove the only_for guards on any frappe, not just ours")
 from contextlib import contextmanager
@@ -8,7 +7,6 @@ from unittest.mock import patch
 import frappe
 # //// Neoffice — clear_defaults_cache: see tearDown
 from frappe.cache_manager import clear_defaults_cache, user_cache_keys
-from frappe.client import get as frappe_client_get
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 from frappe.utils.html_utils import sanitize_html
@@ -75,12 +73,6 @@ def released_sanitize_html(html, *args, always_sanitize=False, **kwargs):
 	return sanitize_html(html, *args, always_sanitize=always_sanitize, **kwargs)
 
 
-def client_get(doctype, name):
-	"""frappe.client.get as develop serves it, nulls dropped (frappe 9e687317a7). v16 pads
-	a field apply_fieldlevel_read_permissions stripped back in as None."""
-	return {key: value for key, value in frappe_client_get(doctype, name).items() if value is not None}
-
-
 @contextmanager
 def released_frappe_sanitizer():
 	with (
@@ -90,15 +82,27 @@ def released_frappe_sanitizer():
 		yield
 
 
-# //// Neoffice — two upstream tests still fail on our frappe v15 stack for a reason that is not a regression of
-# //// ours (a PNG fixture the v15 Pillow refuses; `db.set_value(None)` on a datetime column). Upstream's version-15
-# //// line adapted the sanitiser and timetable tests (compact_styles, sanitize_markup), so those run again; these
-# //// two are skipped, each one named and with its reason.
-FRAPPE_MAJOR = int(frappe.__version__.split(".")[0])
+def delete_error_logs_on_cleanup(test):
+	"""Error Log sits outside the test transaction, so no rollback removes the rows a test logs."""
+	created = []
+	log_error = frappe.log_error
 
+	def record(*args, **kwargs):
+		error_log = log_error(*args, **kwargs)
+		if error_log and error_log.name:
+			created.append(error_log.name)
+		return error_log
 
-def skip_on_frappe_v15(reason):
-	return unittest.skipIf(FRAPPE_MAJOR < 16, f"frappe v15: {reason}")
+	def delete_created():
+		# frappe.db cannot reach Error Log once it is virtual; delete_doc goes through its controller.
+		for name in created:
+			# nosemgrep: lms-unjustified-ignore-permissions - removing a row this test just made
+			frappe.delete_doc("Error Log", name, force=True, ignore_permissions=True)
+
+	stub = patch.object(frappe, "log_error", record)
+	stub.start()
+	test.addCleanup(delete_created)
+	test.addCleanup(stub.stop)
 
 
 class BaseTestUtils(IntegrationTestCase):
@@ -112,9 +116,16 @@ class BaseTestUtils(IntegrationTestCase):
 	for cleanup.
 	"""
 
+	@classmethod
+	def setUpClass(cls):
+		# Tests run and place exercises; the pause has its own tests, which turn it on.
+		cls.enterClassContext(patch("lms.lms.code_runner.RUNS_PAUSED", False))
+		super().setUpClass()
+
 	def setUp(self):
 		super().setUp()
 		frappe.db.savepoint("lms_test")
+		delete_error_logs_on_cleanup(self)
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="lms_test")
@@ -308,6 +319,15 @@ class BaseTestUtils(IntegrationTestCase):
 		)
 		evaluator.save()
 		return evaluator
+
+	@classmethod
+	def _set_evaluator(cls, course: str, evaluator: str):
+		"""Makes `evaluator` the course's Grader and legacy evaluator without saving
+		the course, so a fixture skips the paid-certificate validation."""
+		from lms.lms.people import GRADER, add_missing_rows
+
+		add_missing_rows("LMS Course", course, [(evaluator, GRADER)])
+		frappe.db.set_value("LMS Course", course, "evaluator", evaluator)
 
 	@classmethod
 	def _create_batch(

@@ -7,7 +7,7 @@
 	<div
 		v-if="shown"
 		data-testid="nora-course"
-		class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border border-[#ECE7DE] bg-[#F6F3ED] px-4 py-3.5 dark:border-[#2e2e2e] dark:bg-[#232323]"
+		class="nora-course flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border px-4 py-3.5"
 	>
 		<span
 			class="inline-flex size-7 shrink-0 items-center justify-center"
@@ -18,10 +18,10 @@
 					media="(prefers-reduced-motion: reduce)"
 					:srcset="orb.still"
 				/>
-				<img :src="orb.moving" alt="" class="size-7 max-w-none" />
+				<img :src="safeUrl(orb.moving)" alt="" class="size-7 max-w-none" />
 			</picture>
 		</span>
-		<p class="min-w-0 flex-1 basis-60 text-p-base text-[#141414] dark:text-[#fffdf8]">
+		<p class="nora-course-text min-w-0 flex-1 basis-60 text-p-base">
 			{{
 				__(
 					'Tell me what the course is about, or give me a document: I write the lessons and their questions, and you publish it.'
@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import { Button } from 'frappe-ui'
 import { computed, inject } from 'vue'
+import { safeUrl } from '@/utils/safeUrl'
 
 const emit = defineEmits<{ open: [] }>()
 const user = inject<any>('$user')
@@ -62,3 +63,22 @@ const ORBS = [
 	},
 ]
 </script>
+
+<style scoped>
+/* token-exempt-start: Nora's sand in a window of Neoffice (tokens/dialog.css of our design system), its own light and dark pair */
+.nora-course {
+	border-color: #ece7de;
+	background: #f6f3ed;
+}
+.nora-course-text {
+	color: #141414;
+}
+[data-theme='dark'] .nora-course {
+	border-color: #2e2e2e;
+	background: #232323;
+}
+[data-theme='dark'] .nora-course-text {
+	color: #fffdf8;
+}
+/* token-exempt-end */
+</style>

@@ -10,7 +10,7 @@
 			<div class="flex min-w-0 items-center gap-3">
 				<span class="lucide-help-circle size-5 shrink-0 text-ink-gray-6" />
 				<div class="min-w-0">
-					<!-- //// Neoffice — raised to ink-gray-6 to match upstream's AA contrast fix (7214f804f "fix(a11y): the secondary text of our quiz card and of the protected video reads at AA contrast") -->
+					<!-- //// Neoffice — `ink-gray-6`: 16.9 reads as text no grey lighter than that one (a11y-contrast.test.ts). -->
 					<div class="text-sm text-ink-gray-6">{{ __('Quiz') }}</div>
 					<div class="truncate font-medium text-ink-gray-9">
 						{{ quizTitle }}
@@ -108,6 +108,7 @@
 //// Neoffice — added imports for the quiz window (nextTick, onBeforeUnmount, onMounted) and its confirm-leave check (71dc7a163).
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, createResource } from 'frappe-ui'
+import { redirectToLogin } from '@/utils/login'
 import Quiz from '@/components/Quiz.vue'
 //// Neoffice — added: see lessonQuizzes.js.
 import {
@@ -183,8 +184,4 @@ onBeforeUnmount(() => {
 	if (isOpen.value) lockPageScroll(false)
 })
 //// Neoffice ▲▲▲
-
-const redirectToLogin = (): void => {
-	window.location.href = `/login`
-}
 </script>

@@ -63,6 +63,10 @@
 			</FormControl>
 		</template>
 
+		<template #card-skeleton>
+			<CardSkeleton />
+		</template>
+
 		<template #card="{ row }">
 			<button
 				type="button"
@@ -115,9 +119,10 @@ import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 
 import { sessionStore } from '@/stores/session'
-import PageHeader from '@/components/Layouts/PageHeader.vue'
-import ListPage from '@/components/Layouts/ListPage.vue'
+import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
+import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
+import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
 import StudentPrograms from '@/pages/Programs/StudentPrograms.vue'
 import { openFormRoute } from '@/composables/useFormRoute'
 
@@ -130,9 +135,6 @@ const currentTab = ref('published')
 const filters = ref({})
 
 onMounted(() => {
-	if (!user.data) {
-		window.location.href = '/login'
-	}
 	if (user.data?.is_moderator || user.data?.is_instructor) {
 		setFiltersFromQuery()
 		updatePrograms()
@@ -281,7 +283,7 @@ const programTabs = computed(() => [
 	},
 	{
 		//// Neoffice — `Unpublished` is one string shared by every app of the dictionary: the wiki app translates it « Dépublié » and wins
-		//// over the lms entry « Non publié ». A source string of its own gives the tab its own French (same in Programs and Batches).
+		//// over the lms entry « Non publié ». A source string of its own gives the tab its own French (the lists of courses and batches say « Drafts » since upstream 16.9).
 		label: __('Not yet published'),
 		value: 'unpublished',
 	},

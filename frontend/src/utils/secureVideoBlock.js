@@ -45,7 +45,7 @@ export class SecureVideoBlock {
 		// The player needs the lesson: the server refuses to sign a media the
 		// lesson does not reference. Passed through the tool config because an
 		// EditorJS block lives outside the app's Vue tree — no provide/inject.
-		this.lesson = (config && config.lessonName) || ''
+		this.lesson = (config && config.lesson) || ''
 	}
 
 	static get toolbox() {

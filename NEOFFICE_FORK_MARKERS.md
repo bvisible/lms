@@ -10,12 +10,17 @@ inside an opening tag). The checker (`bvisible/neoffice-ci` → `scripts/fork_ma
 reads this file and treats a not-commentable path named here as marked.
 
 ```bash
-python3 fork_markers.py check --base a96387e0a80a29c666a1228d2d2bfa79ad57d5a9 --head HEAD
+python3 fork_markers.py check --base e844cab243f2caa3f57227a62c4fe615339c067c --head HEAD
 ```
 
 ## lms
 
 ### The true base (do not trust the branch name)
+
+> **2026-12-30 — the base moved to the upstream tag `v16.9.0`** (`e844cab243f2caa3f57227a62c4fe615339c067c`), merged on
+> top of `v16.8.0` (`85fd526ca`): 53 commits, see the merge record below. Our branch is `version-16`, for Frappe 16;
+> `version-15` receives nothing any more. The checker is run with `--base e844cab2`. Measure the next merge with
+> `git merge-tree --write-tree origin/version-16 <upstream tag v16.x>`. The notes that follow are history.
 
 > **2026-12-11 — the base moved to the upstream tag `v15.0.1`** (`a96387e0a80a29c666a1228d2d2bfa79ad57d5a9`, "chore(release):
 > Bumped to Version 15.0.1"), merged on top of `v15.0.0`: 3 upstream commits (the payments release number read by framework
@@ -97,8 +102,9 @@ commit since BASE is ours.*
 
 ### Fork contracts (`scripts/fork_contracts.py` of `bvisible/neoffice-ci`)
 
-The fixes below are ports from upstream `version-15-hotfix`, which had not released them at v15.0.1 (2026-12-11), and the
-POST-only rule of our own endpoints. If a row turns red, upstream put the old code back (or moved it): read the merge, keep the fix.
+The security fixes of 2026-12-11 and 2026-12-13 were ports; upstream `v16.9.0` carries every one of them, word for word, and
+the rows stay to notice the day one of them leaves. The others are decisions of ours. If a row turns red, upstream put the old
+code back (or moved it): read the merge, keep the fix.
 
 | Contract | Rule | Pattern | Why |
 | --- | --- | --- | --- |
@@ -109,7 +115,27 @@ POST-only rule of our own endpoints. If a row turns red, upstream put the old co
 | `lms/lms/neoffice_video.py` | present | `@frappe\.whitelist\(methods=\["POST"\]\)` | 2026-12-11: `start_upload` starts a background upload and deletes the local file: POST only (the desk script posts it) |
 | `lms/tests/security/test_mutating_endpoints_post_only.py` | present | `def test_get_is_refused_for_every_mutating_endpoint` | 2026-12-11: upstream's test of the rule above, with our readers and our link-opened endpoints (`enter`, `open_instance`) in its lists; a new whitelisted method of ours is POST-only or listed there |
 | `lms/lms/utils.py` | present | `program\.is_member = bool\(is_member\)` | 2026-12-13: `get_program_details` tells the viewer whether they are a member (port of upstream `b9aa0c49`, on `develop` only); the page can no longer filter the member rows by `member`, a field of permission level 1 that frappe v15.130 refuses to filter for a learner |
+| `frontend/src/App.vue` | present | `v-if="canHaveDraft && aiReady"` | 2026-12-30: upstream 16.9 offers its AI (« Lumi ») on every site and asks for the key of an outside provider. Our servers call our own models only: nothing of it shows until one is set up in Flow (`frontend/src/composables/useAiReady.ts`). Here, the panel « Make this course yours » |
+| `frontend/src/pages/Home/*.vue` | absent | `<AiConnect` | 2026-12-30: as above, the card « Connect an AI provider » of the two home pages of a trainer |
+| `frontend/src/pages/Courses/NewCoursePage.vue` | present | `if \(!aiReady\.value\) return 'write'` | 2026-12-30: as above, a new course opens on the page its author writes, without the card « Draft it with AI » |
+| `frontend/src/pages/Courses/NewCoursePage.vue` | present | `<NeoNoraCourse @open="writeWithNora"` | 2027-01-01: « Write with Nora » is offered above the page of a new course (neoffice-maintenance#4362). It stood in `NewCourseForm.vue`, which upstream 16.9 removed without a word; test: `newCoursePageNora.test.ts` |
+| `lms/lms/permissions.py` | present | `if has_active_course_access\(lesson_row\.course, user\):` | 2026-12-30: a lapsed subscription closes the lesson; upstream opens it on enrolment alone |
 | `frontend/src/pages/Programs/ProgramDetail.vue` | absent | `frappe\.client\.get_value` | 2026-12-13: the program page reads `is_member` from `get_program_details`; the generic API call on the member rows is refused for a learner (frappe v15.130) |
+
+### Merge record — upstream v16.9.0, 2026-12-30
+
+**BASE is now the upstream tag `v16.9.0`** (`e844cab243f2caa3f57227a62c4fe615339c067c`), merged on top of `v16.8.0`: 53 commits,
+897 files, 22 conflicts.
+
+| | |
+|---|---|
+| **What comes** | People on a course or a batch (Editors, Graders), prices per country, a home page for trainers and learners, « Student view », trusted embeds, the lesson quiz bar, and courses built with an AI model through Frappe Flow. |
+| **Ours dropped, upstream carries it** | 33 comments « port of upstream hotfix … » on code that is now upstream's word for word, with the markers of the two test files that came with them; `course_is_visible` and the filter of `get_courses` (`can_access_course` and `restrict_to_published` do it); our `normalize` in `blockMount.ts`; our tab « Not yet published » of the courses and the batches (upstream says « Drafts »; the programs keep ours); our button « View as a learner » of a course (upstream offers « Student view » on the same pages); `ProgramDetail.vue`, `exportCourse.ts` and `CourseOverview.vue` are upstream's files again; the two tests skipped on Frappe 15 run. |
+| **Ours moved onto upstream's new code** | the block editor's option `lesson` replaces our `lessonName` (`secureVideoBlock.js` reads it); a lesson's column keeps our width for an ordinary lesson, upstream's for a lesson built with AI; the quiz in its window takes upstream's new hints and sign-in helper; `payments.save_address` reads the person's address through upstream's `get_email_address`; the shop's button of a course asks upstream's `actsAsLearner`. |
+| **The lesson editor (30 December)** | kept whole: a lesson opened and saved without a change stays as it was. |
+| **Carried onto the head of 1 January 2027** | `NewCourseForm.vue` and its test leave with upstream; the band of Nora and its tests moved to `NewCoursePage.vue`. The band's colours are in its own style block and its picture goes through `safeUrl`, as upstream's tests `designTokens` and `urlAttributeSafety` ask. In `fr.po` our words of 31 December win over those prepared with the merge. |
+| **AI** | the server calls nobody before a model is set up in Flow. The screens that ask for the key of an outside provider do not show (contracts above, `useAiReady.ts`). `youtube-transcript-api` is a new dependency; it is read when an author adds a video to the material of a course built with AI. |
+| **Patches** | `move_instructors_and_evaluators_to_people` and `derive_default_evaluators` add rows and keep the old fields; `move_usd_amounts_to_country_prices` changes prices, and calls an outside rate service, only on a site with `LMS Settings.show_usd_equivalent` ticked; `unbundle_course_certificate` turns a paid certificate into a certificate with an evaluation, and unticks « paid certificate » on a course that is paid itself; `remove_ask_lumi_agent` removes an upstream agent nobody has used. |
 
 ### Merge record — upstream `version-15` v15.0.1, 2026-12-11
 

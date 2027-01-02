@@ -24,8 +24,6 @@ from lms.lms.api import (
 	upsert_chapter,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
-
-# //// Neoffice — skip_on_frappe_v15 is no longer used in this file (#1843)
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_program_details
 

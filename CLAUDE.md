@@ -11,12 +11,12 @@
 ## Upstream (lecture seule)
 - **Repo:** https://github.com/frappe/lms.git
 - **Remote:** `upstream`
-- **Branche upstream:** `develop`
+- **Ligne upstream:** les étiquettes `v16.x`, jamais `develop`
 - **Usage:** Pull uniquement pour sync les mises à jour officielles
 
 ## Règles
 1. TOUJOURS push sur `origin`, JAMAIS sur `upstream`
-2. Pour sync: `git fetch upstream && git merge upstream/develop`
+2. Pour sync: `git fetch upstream --tags`, puis la fusion d'une étiquette `v16.x` (voir `NEOFFICE_FORK_MARKERS.md`)
 3. Branch de travail: `version-16`
 
 ## Build pipeline (commit-the-build)

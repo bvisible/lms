@@ -9,6 +9,9 @@ window.matchMedia ??= (() => ({
 	removeEventListener: () => {},
 })) as unknown as typeof window.matchMedia
 
+// The dictionary is there: a block mounted in the editor does not ask the server for it.
+;(window as any).translatedMessages = {}
+
 const resources = vi.hoisted(() => ({ list: [] as any[] }))
 
 vi.mock('frappe-ui', async (importOriginal) => {
@@ -29,7 +32,8 @@ vi.mock('frappe-ui', async (importOriginal) => {
 		},
 	}
 })
-vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
+// The editor reads which embeds are allowed before it opens (utils/embeds/config.ts).
+vi.mock('@/stores/settings', () => ({ useSettings: () => ({ settings: { data: {}, loading: false } }) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 // It looks for the video players half a second later, when the page of the test is gone.
 vi.mock('@/utils/plyr', async (original) => ({ ...(await original<object>()), enablePlyr: async () => [] }))

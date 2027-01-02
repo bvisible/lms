@@ -1,5 +1,3 @@
-# //// Neoffice — port of upstream hotfix 2f40a77ed: authors of the course only (manifest contract).
-# //// This test comes with it. Drop the marker when a release of upstream carries the fix.
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 

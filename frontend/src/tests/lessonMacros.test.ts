@@ -1,3 +1,5 @@
+//// Neoffice — upstream runs this file in the Node environment, without a page. Our reading of a Markdown lesson goes through the DOM
+//// (utils/lessonMarkdown.ts, #1404), so it needs one. Goes back to upstream the day upstream reads the lesson the same way.
 import { describe, expect, it } from 'vitest'
 import { convertBodyToBlocks, getMacroArg } from '@/utils/lessonMacros'
 

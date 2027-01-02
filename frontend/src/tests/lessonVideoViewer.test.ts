@@ -27,6 +27,8 @@ describe('lessonVideoViewer', () => {
 		vi.useRealTimers()
 	})
 	beforeEach(() => {
+		// A computer with a mouse: the setup of the tests answers « no » to every media query.
+		window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
 		window.HTMLMediaElement.prototype.pause = vi.fn()
 		window.HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
 	})

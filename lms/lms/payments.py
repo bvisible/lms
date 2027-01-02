@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 
 from lms.lms import telemetry
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import (
 	complete_enrollment,
 	get_lms_route,
@@ -46,7 +47,6 @@ def validate_payment_gateway(payment_gateway):
 		)
 
 
-# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
 @frappe.whitelist(methods=["POST"])
 def get_payment_link(
 	doctype: str,
@@ -113,7 +113,7 @@ def get_payment_link(
 		"description": f"{address.billing_name}'s payment for {title}",
 		"reference_doctype": doctype,
 		"reference_docname": docname,
-		"payer_email": frappe.session.user,
+		"payer_email": get_email_address(),
 		"payer_name": address.billing_name,
 		"currency": currency,
 		"payment_gateway": payment_gateway,
@@ -246,7 +246,7 @@ def save_address(address: dict) -> str:
 			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
 			"address_type": "Billing",
 			"is_primary_address": 1,
-			"email_id": frappe.session.user,
+			"email_id": get_email_address(),
 		}
 	)
 	address_doc.save(ignore_permissions=True)
@@ -264,8 +264,9 @@ def leave_it_to_nobody() -> bool:
 def get_own_billing_address(user: str) -> str | None:
 	"""The last address with this account's e-mail that is theirs alone: of their customers, or made by them and of nobody
 	but what their contact names besides, as the supplier they work for."""
+	# //// Neoffice — the account's e-mail through upstream's get_email_address: a login is not always an e-mail
 	addresses = frappe.get_all(
-		"Address", filters={"email_id": user}, fields=["name", "owner"], order_by="creation desc"
+		"Address", filters={"email_id": get_email_address(user)}, fields=["name", "owner"], order_by="creation desc"
 	)
 	own_parties = get_own_parties(user) if addresses else set()
 	besides = (
@@ -315,7 +316,7 @@ def get_customers_of_own_contact(user: str) -> list:
 
 # //// Neoffice — added, see above.
 def get_links_of_own_contact(user: str) -> list:
-	contact = frappe.db.get_value("Contact", {"email_id": user})
+	contact = frappe.db.get_value("Contact", {"email_id": get_email_address(user)})
 	if not contact:
 		return []
 	links = frappe.get_all(

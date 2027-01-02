@@ -229,10 +229,7 @@ SETTINGS_FIELDS = {
 # prix, et le catalogue public l'affiche. Il reste visible.
 CAISSE_DU_LMS = (
     "payment_gateway",
-    "exception_country",
     "apply_gst",
-    "show_usd_equivalent",
-    "apply_rounding",
     "send_payment_reminders_for_batch",
     "send_payment_reminders_for_course",
     "no_payments_app",

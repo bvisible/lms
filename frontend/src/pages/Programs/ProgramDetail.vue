@@ -3,9 +3,19 @@
 	<PageBody>
 		<template #name>
 			<span class="flex items-center gap-x-2">
+				<span
+					v-if="isPending"
+					class="relative w-48 motion-safe:animate-pulse"
+					aria-hidden="true"
+					data-testid="program-title-skeleton"
+				>
+					&nbsp;
+					<span
+						class="absolute inset-x-0 top-1/2 h-[0.7em] -translate-y-1/2 rounded-4 bg-surface-gray-3"
+					/>
+				</span>
 				{{ program.data?.name }}
 
-				<!-- //// Neoffice — port of upstream b9aa0c49: members only (is_member), see the script -->
 				<Badge
 					v-if="program.data?.is_member"
 					:theme="program.data.progress < 100 ? 'amber' : 'green'"
@@ -25,9 +35,19 @@
 			</span>
 		</template>
 
-		<!-- //// Neoffice — port of upstream b9aa0c49: members only (is_member), see the script -->
-		<div v-if="program.data?.is_member" class="px-5 pb-10">
-			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-5">
+		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
+		<CardGridSkeleton
+			v-if="isPending"
+			image
+			:lines="4"
+			footer
+			columns="@2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
+			class="px-5 pb-10"
+		/>
+		<div v-else-if="program.data?.is_member" class="px-5 pb-10">
+			<div
+				class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5 mb-5"
+			>
 				<div
 					v-for="(course, index) in program.data.courses"
 					:key="course.name"
@@ -63,38 +83,33 @@
 	</PageBody>
 </template>
 <script setup lang="ts">
-//// Neoffice — port of upstream b9aa0c49: no generic API call, no injected user (see the resource below)
 import { computed, useId } from 'vue'
 import { inlineEndSide } from '@/utils/textDirection'
-import PageHeader from '@/components/Layouts/PageHeader.vue'
-import PageBody from '@/components/Layouts/PageBody.vue'
-//// Neoffice — port of upstream b9aa0c49: `call` is no longer needed (see the resource below)
+import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
+import PageBody from '@/components/Layouts/pages/PageBody.vue'
 import { Badge, createResource, Tooltip, usePageMeta } from 'frappe-ui'
+import { useFlowChanges } from '@/composables/useFlowChanges'
 import { sessionStore } from '@/stores/session'
 
 import { useRouter } from 'vue-router'
 import CourseCard from '@/components/CourseCard.vue'
+import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
 import type { CourseDetails } from '@/types/api'
 
 const { brand } = sessionStore()
 const router = useRouter()
-//// Neoffice — port of upstream b9aa0c49: no injected $user, the server says whether the viewer is a member
 
 const props = defineProps<{
 	programName: string
 }>()
 
-// //// Neoffice — port of upstream frappe/lms b9aa0c49 (develop): members only, and
-// //// get_program_details says whether the viewer is one. The page used to ask the generic API
-// //// for the viewer's member row, filtering on `member`, a field only the program's staff read;
-// //// frappe v15.130 refuses that filter (frappe#46659) and a learner could not open the program.
 // Members only: get_program_details says whether the viewer is one.
 const program = createResource({
 	url: 'lms.lms.utils.get_program_details',
 	params: {
 		program_name: props.programName,
 	},
-	//// Neoffice — port of upstream b9aa0c49: the check and the data come from one call
 	auto: true,
 	onSuccess(data: { is_member?: boolean }) {
 		if (!data.is_member) router.push({ name: 'Programs' })
@@ -103,6 +118,18 @@ const program = createResource({
 		router.push({ name: 'Programs' })
 	},
 })
+useFlowChanges({
+	doctypes: ['LMS Program'],
+	name: () => props.programName,
+	reload: () => program.reload(),
+})
+
+const isPending = computed(() => program.loading && !program.data)
+
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => program.loading,
+	() => (program.data ? __('Program loaded') : '')
+)
 
 const courseOrderNote = __(
 	'Courses must be completed in order. You can only start the next course after completing the previous one.'

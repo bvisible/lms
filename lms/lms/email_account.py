@@ -203,7 +203,6 @@ def _apply_custom_server(email_doc, data: dict) -> None:
 		email_doc.login_id = login
 
 
-# //// Neoffice — POST only, port of upstream hotfix 4075b73bc (manifest contract)
 @frappe.whitelist(methods=["POST"])
 def create_email_account(data: dict) -> str:
 	frappe.only_for(SETTINGS_ROLE)

@@ -1,5 +1,3 @@
-//// Neoffice — port of upstream hotfix 57fbd3968: export sent as POST (the method is POST only).
-//// This test comes with it. Drop the marker when a release of upstream carries the fix.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('frappe-ui', () => ({ toast: { error: vi.fn() } }))

@@ -1,5 +1,3 @@
-# //// Neoffice — port of upstream hotfix 096b5ed68: discussion text is cleaned (manifest contract).
-# //// This test comes with it. Drop the marker when a release of upstream carries the fix.
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 

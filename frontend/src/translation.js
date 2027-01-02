@@ -1,16 +1,11 @@
-//// Neoffice — c1d10eb2 « menu en anglais à la première visite d'un visiteur anonyme ».
-//// Upstream only sets `window.translatedMessages` and never says when it landed, so any
-//// label computed once (a Vue computed, a prop handed to a non-Vue widget — our cockpit
-//// menu) froze in English on a cold visit. `translationsReady` is the missing signal.
-//// Worth proposing upstream; until then it is ours.
-//// On 16 upstream does it too (`messagesVersion` below, read by `__()`); `translationsReady` stays for
-//// NeoCockpitLMSSidebar.vue, derived from it.
+//// Neoffice — a visitor's first page draws our menu (NeoCockpitLMSSidebar.vue, not a Vue component) before the dictionary lands:
+//// it froze in English. Upstream reads its own `messagesVersion` in `__()`; `translationsReady` is that signal, exported for the menu.
 import { computed, ref } from 'vue'
 
 // Bumped when the messages arrive, so templates that called `__()` re-render.
 const messagesVersion = ref(0)
 
-/** True once the translation dictionary has landed. */
+//// Neoffice — see the import above. True once the translation dictionary has landed.
 export const translationsReady = computed(
 	() => messagesVersion.value > 0 || Boolean(window.translatedMessages)
 )
@@ -23,11 +18,6 @@ export default function translationPlugin(app) {
 	loadTranslations()
 }
 
-//// Neoffice — backport of upstream develop 3179f026c (15 October 2026): `__` also takes its values the Desk way,
-//// __('{0} students', [n]), and returns a string. The version-15 line's bulk-enrollment screens call it so, while its
-//// translate() ignored the list and returned the `{ format }` object: the dialog's count and its Enroll button read "{}".
-//// Remove when upstream's version-15 line carries the same change.
-//// 16 carries it: the code below is upstream's.
 function fill(message, args) {
 	return message.replace(/{(\d+)}/g, function (match, number) {
 		return typeof args[number] != 'undefined' ? args[number] : match
@@ -37,15 +27,11 @@ function fill(message, args) {
 // LMS calls __('Hello {0}').format(name). Frappe's shared UI calls it the
 // Desk way, __('Hello {0}', [name]), and needs a string back.
 function translate(message, replace) {
-	//// Neoffice — read the ref here, so every render and every computed that translates depends on it and runs again
-	//// when the dictionary lands. Without it a cold visit kept the labels of the first render in English (« Courses »,
-	//// « New Course » under a page already titled « Cours »), neoffice-maintenance#1250. Harmless outside a render.
-	//// On 16 upstream reads its own ref here.
 	messagesVersion.value
 	let translatedMessages = window.translatedMessages || {}
 	let translatedMessage = translatedMessages[message] || message
 
-	if (Array.isArray(replace)) return fill(translatedMessage, replace) //// Neoffice — see fill() above
+	if (Array.isArray(replace)) return fill(translatedMessage, replace)
 
 	const hasPlaceholders = /{\d+}/.test(message)
 	if (!hasPlaceholders) {
@@ -53,7 +39,7 @@ function translate(message, replace) {
 	}
 	return {
 		format: function (...args) {
-			return fill(translatedMessage, args) //// Neoffice — see fill() above
+			return fill(translatedMessage, args)
 		},
 	}
 }
@@ -75,7 +61,6 @@ function waitForTranslations() {
 	const request = (window.lmsTranslations || fetchTranslations()).then(
 		(messages) => {
 			window.translatedMessages = messages
-			//// Neoffice — c1d10eb2: the other half of `translationsReady` above.
 			messagesVersion.value++
 		}
 	)

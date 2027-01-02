@@ -7,7 +7,6 @@ import { toast } from 'frappe-ui'
 export async function exportCourseAsZip(courseName: string): Promise<void> {
 	try {
 		const response = await fetch(
-			//// Neoffice — port of upstream hotfix 57fbd3968: export sent as POST (the method is POST only)
 			'/api/method/lms.lms.api.export_course_as_zip',
 			{
 				method: 'POST',

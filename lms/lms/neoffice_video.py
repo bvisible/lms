@@ -136,9 +136,9 @@ def get_course_access(course: str, member: str = None) -> dict:
         return {"allowed": False, "reason": "guest"}
 
     # Moderators and the course's own instructors always get through.
-    from lms.lms.utils import can_modify_course
+    from lms.lms.permissions import can_author_course
 
-    if can_modify_course(course):
+    if can_author_course(course, user=member):
         return {"allowed": True, "reason": "moderator"}
 
     enrollment = frappe.db.get_value(
