@@ -2855,6 +2855,8 @@ def get_notifications(filters: dict = None):
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# //// Neoffice — why it asks for no right: every page of the school reads it, a visitor's too.
+# permission-check: ok the fields named below, which the public pages show, and the address of a public page: no document is in them
 def get_lms_settings():
 	allowed_fields = [
 		"allow_guest_access",
