@@ -33,6 +33,7 @@
 		margin: 0;
 	}
 	.nc p { margin: 0; }
+	.nc h1, .nc h2, .nc p { overflow-wrap: anywhere; }
 	.nc-head { max-width: 44rem; margin-bottom: clamp(28px, 4vw, 48px); }
 	.nc-head h1 { font-size: clamp(2.1rem, 1.3rem + 2.8vw, 3.4rem); line-height: 1.1; }
 	.nc-head p { margin-top: 14px; font-size: 1.125rem; line-height: 1.6; color: var(--nc-muted); text-wrap: pretty; }
@@ -54,6 +55,7 @@
 		content: ""; position: absolute; right: -14%; bottom: -62%; width: 62%; aspect-ratio: 1; border-radius: 50%;
 		background: color-mix(in srgb, var(--nc-action) 20%, var(--nc-surface));
 	}
+	.nc-picture:not(.nc-picture--none) svg { display: none; }
 	.nc-picture svg { position: absolute; left: 24px; bottom: 22px; width: 40px; height: 40px; color: var(--nc-action); }
 
 	.nc-grid { display: grid; gap: clamp(20px, 2.4vw, 32px); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
@@ -110,8 +112,9 @@
 
 {% macro picture(c) %}
 <a class="nc-picture{{ '' if c.image else ' nc-picture--none' }}" href="{{ c.lms_url | e }}" tabindex="-1" aria-hidden="true">
-	{% if c.image %}<img src="{{ c.image | e }}" alt="" loading="lazy">
-	{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>{% endif %}
+	{# a picture that does not load leaves its place to what stands for it #}
+	{% if c.image %}<img src="{{ c.image | e }}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nc-picture--none'); this.remove()">{% endif %}
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
 </a>
 {% endmacro %}
 

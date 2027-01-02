@@ -44,6 +44,7 @@ FIELDS = (
 	"enable_certification",
 	"category",
 	"featured",
+	"upcoming",
 )
 
 
@@ -68,8 +69,9 @@ def get_context(context):
 	# draws the title, the introduction and the trail; the page prints them itself otherwise
 	# (`band_prints_title`). Read from the document: the two settings arrive with a migrate.
 	settings = frappe.get_cached_doc("LMS Settings")
-	context.title = (settings.get("neo_courses_title") or "").strip() or _("Our courses")
-	context.introduction = (settings.get("neo_courses_intro") or "").strip() or _(
+	# stored with its entities as soon as it holds a tag, like what an author types (`_dress`): escaped once, by the template
+	context.title = unescape(settings.get("neo_courses_title") or "").strip() or _("Our courses")
+	context.introduction = unescape(settings.get("neo_courses_intro") or "").strip() or _(
 		"Online courses, to follow when you like and at your own pace."
 	)
 	context.page_header_title = context.title
@@ -104,12 +106,12 @@ def _lead(courses: list):
 
 
 def _courses() -> list:
-	"""The published courses, the free ones first, with what their card says."""
+	"""The published courses with what their card says: those open today first, and the free ones among them."""
 	rows = frappe.get_all(
 		"LMS Course",
 		filters={"published": 1},
 		fields=list(FIELDS),
-		order_by="paid_course asc, course_price desc, title asc",
+		order_by="upcoming asc, paid_course asc, course_price desc, title asc",
 	)
 	for row in rows:
 		_dress(row)
@@ -128,7 +130,10 @@ def _dress(row) -> None:
 	# never the bare « Free » nor « from {0} »: another app of the site reads them as a free slot and a date
 	row.price_label = _("Free of charge")
 
-	if cint(row.paid_course):
+	if cint(row.upcoming):
+		# announced, with nothing to follow or to buy yet: neither « Free of charge » nor a price is true today
+		row.price_label = _("Upcoming")
+	elif cint(row.paid_course):
 		row.price_label = _price(row.course_price, row.currency)
 		# One course can be sold in SEVERAL offers (three months, a year, for good). The price shown is
 		# the one that will be paid, the article's, never `course_price`, which nothing keeps up to date

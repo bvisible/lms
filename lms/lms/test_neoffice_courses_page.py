@@ -2,8 +2,10 @@
 # //// menu entry and the guard of the SPA (maintenance#1860). Modelled on the careers page tests of
 # //// hrms (TestThePageAndTheMenu): one truth table, then each consequence of it.
 import re
+import sys
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -222,6 +224,29 @@ class TestThePageFitsAnyHouse(CoursesPageTestCase):
 		self.assertNotIn('_("Free")', controller)
 		self.assertNotIn('_("from {0}")', controller)
 
+	def test_a_course_announced_is_neither_free_nor_for_sale(self):
+		with (
+			patch.object(our_courses, "offers_for", return_value=[{"price": 95, "months": 0, "route": "/x"}]),
+			patch("frappe.db.count", return_value=0),
+		):
+			for paid in (0, 1):
+				row = frappe._dict(name="x", title="X", paid_course=paid, course_price=95, upcoming=1)
+				our_courses._dress(row)
+				said = (row.price_label, row.shop_url, row.offers)
+				self.assertEqual(said, (frappe._("Upcoming"), None, []))
+
+	def test_the_words_of_the_house_are_escaped_once(self):
+		stored = {"neo_courses_title": "bois &amp; <b>cuir</b>", "neo_courses_intro": "1 &lt; 2"}
+		context = self.context([self.card()], **stored)
+		self.assertEqual((context.title, context.introduction), ("bois & <b>cuir</b>", "1 < 2"))
+		self.assertIn("bois &amp; &lt;b&gt;cuir", self.drawn([self.card()], title=context.title))
+
+	def test_a_picture_that_does_not_load_leaves_its_place_to_what_stands_for_it(self):
+		page = self.drawn([self.card(image="/files/gone.jpg")])
+		picture = page[page.index('<a class="nc-picture"') :].split("</a>")[0]
+		self.assertIn("nc-picture--none", picture)
+		self.assertIn("<svg", picture)
+
 	def test_the_title_is_written_once(self):
 		course = self.card()
 		self.assertEqual(self.drawn([course]).count("<h1"), 1)
@@ -313,10 +338,49 @@ class TestTheFormerAddress(CoursesPageTestCase):
 		self.assertEqual(self.last_status, 301)
 
 
+class TestTheMenuOfTheSiteFollowsThePage(CoursesPageTestCase):
+	"""On a site whose menu Builder keeps (Site Menu), the entry went to a copy no visitor sees (2027-01-02)."""
+
+	def setUp(self):
+		super().setUp()
+		_clear_menu_of_the_courses()
+
+	def asked(self, shown, answers=True, owner_page=False):
+		follow = Mock(return_value=answers)
+		with (
+			patch.dict(sys.modules, {"builder.site_menu.app_entries": SimpleNamespace(follow=follow)}),
+			patch.object(commerce, "showing_courses", return_value=shown),
+			patch.object(commerce, "_a_page_of_the_site_has_the_route", return_value=owner_page),
+		):
+			commerce.sync_courses_link()
+		return follow
+
+	def test_the_entry_is_put_in_the_menu_visitors_see(self):
+		follow = self.asked(shown=True)
+		follow.assert_called_once()
+		self.assertEqual((follow.call_args.args[0], follow.call_args.args[2]), (URL, True))
+		self.assertEqual(follow.call_args.kwargs, {"replaces": LEGACY})
+		self.assertNotIn(URL, _menu_urls(), "its copy is Builder's to write")
+
+	def test_it_leaves_the_menu_when_the_page_closes(self):
+		self.assertEqual(self.asked(shown=False).call_args.args[2], False)
+
+	def test_a_page_of_the_owner_at_the_former_address_keeps_its_entry(self):
+		self.assertEqual(self.asked(shown=True, owner_page=True).call_args.kwargs, {"replaces": None})
+
+	def test_a_site_without_such_a_menu_keeps_the_top_bar(self):
+		self.asked(shown=True, answers=False)
+		self.assertIn(URL, _menu_urls())
+
+
 class TestTheMenuFollowsThePage(CoursesPageTestCase):
 	def setUp(self):
 		super().setUp()
 		_clear_menu_of_the_courses()
+		# a site without a menu of its own: the top bar is what its visitors see
+		without = patch.object(commerce, "_the_menu_of_the_site_follows", return_value=False, create=True)
+		without.start()
+		self.addCleanup(without.stop)
 
 	def test_the_entry_is_put_when_the_page_is_shown_and_removed_when_it_is_not(self):
 		with patch.object(commerce, "showing_courses", return_value=True):

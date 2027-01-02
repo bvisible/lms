@@ -1261,6 +1261,21 @@ def _move_the_legacy_entry(url: str) -> None:
     settings.save(ignore_permissions=True)
 
 
+def _the_menu_of_the_site_follows(url: str, show: bool) -> bool:
+    """Since Builder gave the site a menu of its own (Site Menu), the top bar of Website Settings is only a copy of it:
+    an entry written there is seen by no visitor, and goes at the next change of the menu. Builder puts ours in the menu
+    itself. False where the site has no such menu: the top bar is then the menu.
+    """
+    try:
+        from builder.site_menu.app_entries import follow
+    except ImportError:  # no Builder, or one of an earlier wave
+        return False
+    label = _("Our courses", lang=frappe.db.get_default("lang") or "fr")
+    # an entry that leads to a page the site's owner made at the former address is theirs
+    moved = url == COURSES_URL and not _a_page_of_the_site_has_the_route(LEGACY_COURSES_URL)
+    return follow(url, label, show, replaces=LEGACY_COURSES_URL if moved else None)
+
+
 def sync_courses_link(doc=None, method=None, url: str = COURSES_URL) -> None:
     """The menu follows the page: the entry is put when the page is shown, removed when it is not.
 
@@ -1272,10 +1287,13 @@ def sync_courses_link(doc=None, method=None, url: str = COURSES_URL) -> None:
     Called when LMS Settings is saved, when a course is published or withdrawn, every day, and on
     every migrate (see `sync_courses_menu`, the form of it that hooks use).
     """
+    show = showing_courses()
+    if _the_menu_of_the_site_follows(url, show):
+        return
+
     if url == COURSES_URL:
         _move_the_legacy_entry(url)
 
-    show = showing_courses()
     settings = frappe.get_doc("Website Settings")
     rows = settings.get("top_bar_items") or []
     present = [r for r in rows if (r.url or "").rstrip("/") == url.rstrip("/")]
