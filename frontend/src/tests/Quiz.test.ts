@@ -213,8 +213,10 @@ const quizResponse = () => ({
 let mountedQuizzes = 0
 
 // A distinct idPrefix per mount, as mountBlock gives each lesson block.
-const mountQuiz = (props: Record<string, unknown> = {}) =>
+//// Neoffice — `page`: in the document, for what takes the focus.
+const mountQuiz = (props: Record<string, unknown> = {}, page = false) =>
 	mount(Quiz, {
+		...(page ? { attachTo: document.body } : {}),
 		props: { quizName: 'QUIZ-1', ...props },
 		global: {
 			config: { idPrefix: `quiz-${++mountedQuizzes}` },
@@ -474,16 +476,18 @@ describe('Quiz choices', () => {
 describe('Quiz after an answer is checked', () => {
 	const SUBMIT = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
 
+	//// Neoffice — `page`: see mountQuiz
 	const answer = async (
 		verdict: unknown,
-		{ count = 2, props = {}, question = {} } = {}
+		{ count = 2, props = {}, question = {}, page = false } = {}
 	) => {
 		const response = choicesQuizResponse(count)
 		response.quiz.show_answers = 1
 		Object.assign(response.questions_by_name.Q1, question)
 		resourceState.response = response
 		resourceState.checkAnswer = verdict as unknown[]
-		const wrapper = mountQuiz(props)
+		//// Neoffice — see mountQuiz
+		const wrapper = mountQuiz(props, page)
 		await flushPromises()
 		await startQuiz(wrapper)
 		const radios = wrapper.findAll('input[type="radio"]')
@@ -553,6 +557,17 @@ describe('Quiz after an answer is checked', () => {
 		const wrapper = await answer([1, 0], { count: 1, props: { preview: true } })
 
 		expect(resourceState.submits).not.toContain(SUBMIT)
+		wrapper.unmount()
+	})
+
+	//// Neoffice — see focusQuestion in Quiz.vue
+	it.each([
+		['right: on the next question', [1, 0], 'Question body 2'],
+		['wrong: on the same one', [0, 2], 'Question body 1'],
+	])('keeps the keyboard in the quiz when the answer is %s', async (_case, verdict, shown) => {
+		const wrapper = await answer(verdict, { page: true })
+
+		expect(document.activeElement?.textContent).toBe(shown)
 		wrapper.unmount()
 	})
 

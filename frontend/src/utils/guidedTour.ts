@@ -120,8 +120,11 @@ export const formatSteps = (steps: number[]): string => {
 export const guidedToursWatched = computed<boolean>(() =>
 	guidedTours.value.every(isTourWatched)
 )
-export const guidedTourFailed = computed<boolean>(() =>
-	guidedTours.value.some((tour) => tour.failed)
+/** A tour cannot play and every other one was watched. One that plays is still waited for: a wrong name beside it excuses nobody. */
+export const guidedTourFailed = computed<boolean>(
+	() =>
+		guidedTours.value.some((tour) => tour.failed) &&
+		guidedTours.value.every((tour) => tour.failed || isTourWatched(tour))
 )
 
 /** Same shape as getVideoDetails() on the page of the lesson. A tour not started leaves no row. */

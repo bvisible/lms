@@ -429,9 +429,11 @@
 												: getInstructions(questionDetails.data)
 										}}
 									</div>
+									<!-- //// Neoffice — `tabindex`: see focusQuestion -->
 									<div
 										:id="questionTextId"
-										class="text-p-lg font-semibold text-ink-gray-9 break-words [&_img]:h-auto [&_img]:max-w-full"
+										tabindex="-1"
+										class="outline-none text-p-lg font-semibold text-ink-gray-9 break-words [&_img]:h-auto [&_img]:max-w-full"
 										v-safe-html:rich="questionDetails.data.question"
 									></div>
 								</div>
@@ -2303,12 +2305,21 @@ const checkAnswer = (): void => {
 				) {
 					goOnAfterRightAnswer()
 				}
+				//// Neoffice — see focusQuestion
+				void focusQuestion()
 			},
 			onError(error) {
 				console.error(error)
 			},
 		}
 	)
+}
+
+//// Neoffice — added: Check Answer and Next leave the page once pressed, and the keyboard's place with them. In the window of a
+//// lesson the next Tab then went into the page behind it. The question takes the place: Tab goes on to its answers.
+const focusQuestion = async (): Promise<void> => {
+	await nextTick()
+	document.getElementById(questionTextId)?.focus()
 }
 
 //// Neoffice — added: a right answer opens the next question by itself, and the last one hands the quiz in. Upstream stops on
@@ -2349,6 +2360,8 @@ const nextQuestion = (): void => {
 	if (!quiz.data?.show_answers) return
 	if (questionDetails.data?.type == 'Open Ended') addToLocalStorage()
 	resetQuestion()
+	//// Neoffice — see focusQuestion
+	void focusQuestion()
 }
 
 const resetQuestion = () => {

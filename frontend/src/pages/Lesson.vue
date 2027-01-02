@@ -1404,9 +1404,11 @@ const pageFilms = (): HTMLVideoElement[] =>
 //// Neoffice — the films watched to their end, on this visit or on an earlier one: such a film is put back at its start, so its
 //// position no longer says it was watched.
 const watchedFilms = new WeakSet<HTMLVideoElement>()
+//// Neoffice — the guided tours have nothing left to show: watched, or unable to play.
+const guidedToursOver = (): boolean => guidedToursWatched.value || guidedTourFailed.value
 //// Neoffice — a guided tour beside the films is waited for too.
 const pageFilmsAllWatched = (): boolean =>
-	guidedToursWatched.value &&
+	guidedToursOver() &&
 	allFilmsWatched(
 		pageFilms().map((film) =>
 			watchedFilms.has(film) ? { currentTime: film.duration, duration: film.duration } : film
@@ -1422,8 +1424,11 @@ watch(guidedToursWatched, (watched) => {
 	onGuidedToursWatched()
 	trackVideoWatchDuration()
 })
-watch(guidedTourFailed, (failed) => {
-	if (failed && Number(settingsStore.settings?.data?.enforce_video_completion ?? 0))
+//// Neoffice — a tour that cannot play excuses itself, never a film of the page not watched yet.
+const onlyFailedToursLeft = (): boolean =>
+	guidedTourFailed.value && (!pageFilms().length || pageFilmsAllWatched())
+watch(guidedTourFailed, () => {
+	if (onlyFailedToursLeft() && Number(settingsStore.settings?.data?.enforce_video_completion ?? 0))
 		fallbackToDwellTimer('guided-tour-error')
 })
 //// Neoffice — the same file on another address of the same school (its own domain, the server's) is the same film; upstream compares
@@ -1510,8 +1515,8 @@ watch(
 		// playthrough.
 		// A quiz or assignment submit would otherwise complete the lesson before
 		// the enforced video is watched; markProgress releases the hold.
-		//// Neoffice — a guided tour that already said it cannot play is no film to wait for (see guidedTourFailed above).
-		if (!shouldStartDwellTimer({ hasVideo: hasVideoListener && !guidedTourFailed.value, enforceVideo })) {
+		//// Neoffice — a guided tour that already said it cannot play is no film to wait for (see onlyFailedToursLeft above).
+		if (!shouldStartDwellTimer({ hasVideo: hasVideoListener && !onlyFailedToursLeft(), enforceVideo })) {
 			clearInterval(timerInterval)
 			holdLessonCompletion()
 		} else {
@@ -1606,7 +1611,7 @@ const attachVideoEndedListeners = () => {
 		//// The films are the page's <video> elements: a lesson whose players are all iframes (YouTube, Vimeo, Bunny Stream)
 		//// has none, and the end of its player completes it, as upstream does.
 		if (event?.target instanceof HTMLVideoElement) watchedFilms.add(event.target)
-		if (pageFilms().length ? pageFilmsAllWatched() : guidedToursWatched.value) markProgress()
+		if (pageFilms().length ? pageFilmsAllWatched() : guidedToursOver()) markProgress()
 		trackVideoWatchDuration()
 	}
 

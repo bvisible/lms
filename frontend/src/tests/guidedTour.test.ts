@@ -215,6 +215,19 @@ describe('a tour that cannot play', () => {
 		expect(guidedTourFailed.value).toBe(false)
 	})
 
+	it('excuses itself only: the tour beside it is still to be watched', async () => {
+		open('no-such-tour')
+		await says({ type: 'neoffice-tour-error' })
+		const broken = wrapper
+		open()
+		await ready()
+		expect(guidedTourFailed.value).toBe(false)
+		expect(guidedToursWatched.value).toBe(false)
+		await play(1, 2, 3, 4)
+		expect(guidedTourFailed.value).toBe(true)
+		broken.unmount()
+	})
+
 	it('is given up when its player stays silent', async () => {
 		vi.useFakeTimers()
 		open()
