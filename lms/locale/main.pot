@@ -16271,6 +16271,15 @@ msgstr ""
 msgid "Workspaces"
 msgstr ""
 
+#: frontend/src/components/Quiz.vue:418
+msgid "Worth 1 mark"
+msgstr ""
+
+#: frontend/src/components/Quiz.vue:418
+#, python-brace-format
+msgid "Worth {0} marks"
+msgstr ""
+
 #: frontend/src/components/CourseReviews.vue:27
 #: frontend/src/components/Modals/ReviewModal.vue:4
 msgid "Write a Review"

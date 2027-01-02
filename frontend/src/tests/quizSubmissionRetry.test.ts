@@ -594,6 +594,102 @@ describe('Quiz.vue result', () => {
 		wrapper.unmount()
 	})
 
+	//// Neoffice ▼▼▼ — settled and offersToGoOn in Quiz.vue: « Try again » is for a quiz that is not passed, and the window of a
+	//// lesson ends with the way on.
+	const perfect = {
+		...failedWithRetries,
+		score: 20,
+		percentage: 100,
+		pass: true,
+		wrong: 0,
+		unanswered: 0,
+	}
+	const good = { ...perfect, score: 16, percentage: 80 }
+	const ended = async (
+		result: typeof failedWithRetries,
+		overrides = {},
+		props = {}
+	) => {
+		quizOverrides = { enable_proctoring: 0, ...overrides }
+		submitResult = result
+		const wrapper = mountQuiz(props)
+		await flushPromises()
+		;(wrapper.vm as any).startQuiz()
+		await flushPromises()
+		;(wrapper.vm as any).submitQuiz()
+		await runDeferredSubmit()
+		return wrapper
+	}
+	const button = (wrapper: any, label: string) =>
+		wrapper.findAll('button').find((b: any) => b.text() === label)
+
+	it.each([
+		['a perfect score', perfect, { passing_percentage: 70 }, false],
+		['a score over the pass mark', good, { passing_percentage: 70 }, false],
+		['a score under the pass mark', failedWithRetries, { passing_percentage: 70 }, true],
+		['80% of a quiz with no pass mark', good, { passing_percentage: 0 }, true],
+		['100% of a quiz with no pass mark', perfect, { passing_percentage: 0 }, false],
+	])('after %s, offers Try again: %#', async (_case, result, overrides, offered) => {
+		const wrapper = await ended(result, overrides)
+
+		expect(Boolean(tryAgain(wrapper))).toBe(offered)
+		wrapper.unmount()
+	})
+
+	it('says nothing of the attempts left once the quiz is passed', async () => {
+		const wrapper = await ended(perfect, { max_attempts: 3 })
+
+		expect(wrapper.text()).not.toContain('attempts left')
+		wrapper.unmount()
+	})
+
+	it.each([
+		[true, 'Continue', 'Finish'],
+		[false, 'Finish', 'Continue'],
+	])(
+		'in the window of a lesson, next lesson open %s, ends with %s',
+		async (opensNextLesson, label, other) => {
+			const wrapper = await ended(perfect, {}, { inWindow: true, opensNextLesson })
+
+			expect(button(wrapper, other)).toBeUndefined()
+			await button(wrapper, label).trigger('click')
+			expect(wrapper.emitted('done')).toHaveLength(1)
+			wrapper.unmount()
+		}
+	)
+
+	it('has no way on while the quiz can still be passed, nor outside a window', async () => {
+		const failed = await ended(failedWithRetries, {}, { inWindow: true })
+		expect(button(failed, 'Finish')).toBeUndefined()
+		failed.unmount()
+
+		const onItsPage = await ended(perfect)
+		expect(button(onItsPage, 'Finish')).toBeUndefined()
+		onItsPage.unmount()
+	})
+
+	it('offers the way on when no attempt is left, or when a person marks the answers', async () => {
+		const used = await ended(
+			failedWithRetries,
+			{ max_attempts: 1, enable_proctoring: 0 },
+			{ inWindow: true }
+		)
+		;(used.vm as any).attempts.data = [{ name: 'sub-1' }]
+		await flushPromises()
+		expect(tryAgain(used)).toBeUndefined()
+		expect(button(used, 'Finish')).toBeDefined()
+		used.unmount()
+
+		const open = await ended(
+			{ ...failedWithRetries, percentage: 0, is_open_ended: 1 },
+			{},
+			{ inWindow: true }
+		)
+		expect(button(open, 'Finish')).toBeDefined()
+		open.unmount()
+	})
+	//// Neoffice ▲▲▲
+
 	it('sends a learner who hit the violation cap to the instructor, not a retry', async () => {
 		const wrapper = await finish()
 		const vm = wrapper.vm as any

@@ -62,6 +62,8 @@
 							:quizName="quiz"
 							:inWindow="true"
 							:isEmbeddedInLesson="true"
+							:opensNextLesson="opensNextLesson"
+							@done="finishQuiz"
 						/>
 					</div>
 					<div
@@ -112,9 +114,12 @@ import { redirectToLogin } from '@/utils/login'
 import Quiz from '@/components/Quiz.vue'
 //// Neoffice — added: see lessonQuizzes.js.
 import {
+	lessonQuizzes,
 	needsLeaveConfirmation,
 	registerLessonQuiz,
 } from '@/utils/lessonQuizzes'
+//// Neoffice — the window of a passed quiz leads to the next lesson, see opensNextLesson.
+import { lessonNav } from '@/utils/lessonNav'
 import type { SessionUser } from '@/types'
 
 const user = inject<SessionUser>('$user')!
@@ -173,6 +178,21 @@ const requestClose = (): void => {
 		return
 	}
 	closeQuiz()
+}
+
+//// Neoffice — the next lesson opens from the last quiz of this one, and only once the page says it is open. Upstream only offers to try again.
+const opensNextLesson = computed(
+	() =>
+		lessonNav.hasNext &&
+		!lessonNav.nextLocked &&
+		lessonQuizzes.entries.at(-1)?.name === props.quiz
+)
+
+// « Continue » or « Finish » on the result: the window closes, and the next lesson opens when there is one to open.
+const finishQuiz = (): void => {
+	const goOn = opensNextLesson.value
+	closeQuiz()
+	if (goOn) lessonNav.go('next')
 }
 
 let unregister = (): void => {}

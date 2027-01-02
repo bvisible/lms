@@ -10090,7 +10090,7 @@ msgstr "N'afficher que les cours qui délivrent un certificat"
 
 #: frontend/src/components/Quiz.vue:846
 msgid "Only students in a course or batch that uses this quiz can take it. Ask your instructor to add you."
-msgstr "Seuls les étudiants d'un cours ou d'un lot qui utilise ce quiz peuvent le passer. Demandez à votre formateur de vous ajouter."
+msgstr "Seuls les étudiants d'un cours ou d'un lot qui utilise ce quiz peuvent le faire. Demandez à votre formateur de vous ajouter."
 
 #: frontend/src/pages/Forms/AssignmentForm.vue:14
 msgid "Only the authors of this assignment can edit it."
@@ -10572,7 +10572,7 @@ msgstr "Passez le nom de la classe en direct sous forme de texte."
 #: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:51
 #: lms/lms/doctype/lms_test_case_submission/lms_test_case_submission.json:43
 msgid "Passed"
-msgstr "Passé"
+msgstr "Réussi"
 
 #: frontend/src/utils/dashboard/batchStudent.ts:251
 msgid "Passed evaluation"
@@ -11889,7 +11889,7 @@ msgstr ""
 
 #: frontend/src/utils/quizSchedule.ts:83
 msgid "Reach out to your instructor if you still need to take it."
-msgstr "Contactez votre formateur si vous devez encore le passer."
+msgstr "Contactez votre formateur si vous devez encore le faire."
 
 #: frontend/src/components/Notifications/NotificationPanel.vue:130
 msgid "Read"
@@ -19414,7 +19414,7 @@ msgstr "Le téléversement a échoué. Voir le journal des erreurs."
 # //// Neoffice — added entries: the quiz window (QuizBlock.vue) and the bar at the top of a lesson (LessonQuizBar.vue).
 #: frontend/src/components/QuizBlock.vue
 msgid "Take the quiz"
-msgstr "Passer le quiz"
+msgstr "Faire le quiz"
 
 #: frontend/src/components/LessonQuizBar.vue
 msgid "This lesson ends with a quiz."
@@ -23964,6 +23964,14 @@ msgstr "Sans image, ou si elle ne se charge pas, la carte affiche la couleur et 
 #: frontend/src/components/Courses/LearnerProgressDialog.vue:73
 msgid "Work on"
 msgstr "Travailler sur"
+
+#: frontend/src/components/Quiz.vue:418
+msgid "Worth 1 mark"
+msgstr "Vaut 1 point"
+
+#: frontend/src/components/Quiz.vue:418
+msgid "Worth {0} marks"
+msgstr "Vaut {0} points"
 
 #: frontend/src/components/AI/moments/MomentBlock.vue:117
 msgid "Worth a second look"

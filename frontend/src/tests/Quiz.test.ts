@@ -102,7 +102,8 @@ vi.mock('frappe-ui', async () => {
 	return {
 		createResource,
 		call: vi.fn(),
-		toast: { warning: vi.fn(), error: vi.fn() },
+		//// Neoffice — `success`: a right answer is said in a toast (goOnAfterRightAnswer).
+		toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
 		Button: {
 			props: { disabled: { type: Boolean, default: false } },
 			emits: ['click'],
@@ -468,6 +469,101 @@ describe('Quiz choices', () => {
 		second.unmount()
 	})
 })
+
+//// Neoffice ▼▼▼ — our own behaviour (goOnAfterRightAnswer in Quiz.vue): the learner stops on a wrong answer only.
+describe('Quiz after an answer is checked', () => {
+	const SUBMIT = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
+
+	const answer = async (
+		verdict: unknown,
+		{ count = 2, props = {}, question = {} } = {}
+	) => {
+		const response = choicesQuizResponse(count)
+		response.quiz.show_answers = 1
+		Object.assign(response.questions_by_name.Q1, question)
+		resourceState.response = response
+		resourceState.checkAnswer = verdict as unknown[]
+		const wrapper = mountQuiz(props)
+		await flushPromises()
+		await startQuiz(wrapper)
+		const radios = wrapper.findAll('input[type="radio"]')
+		if (radios.length) await radios[0].trigger('change')
+		else await wrapper.get('textarea').setValue('my words')
+		await wrapper
+			.findAll('button')
+			.find((b) => b.text() === 'Check Answer')!
+			.trigger('click')
+		await flushPromises()
+		return wrapper
+	}
+	const buttons = (wrapper: VueWrapper<any>) =>
+		wrapper.findAll('button').map((b) => b.text())
+
+	it('opens the next question by itself when the answer is right', async () => {
+		const wrapper = await answer([1, 0])
+
+		expect(wrapper.text()).toContain('Question 2 of 2')
+		expect(buttons(wrapper)).toContain('Check Answer')
+		expect(resourceState.submits).not.toContain(SUBMIT)
+		wrapper.unmount()
+	})
+
+	it('stays on a wrong answer, with the right one and Next', async () => {
+		const wrapper = await answer([0, 2])
+
+		expect(wrapper.text()).toContain('Question 1 of 2')
+		expect(wrapper.text()).toContain('Right answer')
+		expect(buttons(wrapper)).toContain('Next')
+		wrapper.unmount()
+	})
+
+	it('stays on an answer that misses one of the right choices', async () => {
+		const wrapper = await answer([1, 2])
+
+		expect(wrapper.text()).toContain('Question 1 of 2')
+		wrapper.unmount()
+	})
+
+	it.each([
+		[1, 'Question 2 of 2'],
+		[0, 'Question 1 of 2'],
+	])('follows a typed answer judged %s to %s', async (verdict, shown) => {
+		const wrapper = await answer(verdict, { question: { type: 'User Input' } })
+
+		expect(wrapper.text()).toContain(shown)
+		wrapper.unmount()
+	})
+
+	it('hands the quiz in after a right answer to the last question', async () => {
+		const wrapper = await answer([1, 0], { count: 1 })
+
+		expect(resourceState.submits.filter((url) => url === SUBMIT)).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('waits for Submit after a wrong answer to the last question', async () => {
+		const wrapper = await answer([0, 2], { count: 1 })
+
+		expect(resourceState.submits).not.toContain(SUBMIT)
+		expect(buttons(wrapper)).toContain('Submit')
+		wrapper.unmount()
+	})
+
+	it("hands nothing in from an author's preview", async () => {
+		const wrapper = await answer([1, 0], { count: 1, props: { preview: true } })
+
+		expect(resourceState.submits).not.toContain(SUBMIT)
+		wrapper.unmount()
+	})
+
+	it('says what the question is worth, not a bare number of marks', async () => {
+		const wrapper = await answer([0, 2])
+
+		expect(wrapper.text()).toContain('Worth 1 mark')
+		wrapper.unmount()
+	})
+})
+//// Neoffice ▲▲▲
 
 // Guards the last question's answer showing on the question the learner moves
 // to: leaving the last question skipped clearing it.

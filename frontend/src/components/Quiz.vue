@@ -412,9 +412,10 @@
 								</div>
 								<span class="ms-auto shrink-0 text-sm text-ink-gray-6">
 									{{
+										/* //// Neoffice — not upstream's « 1 mark »: beside « Question 4 of 5 » it read as the score so far. */
 										question.marks == 1
-											? __('1 mark')
-											: __('{0} marks').format(question.marks)
+											? __('Worth 1 mark')
+											: __('Worth {0} marks').format(question.marks)
 									}}
 								</span>
 							</div>
@@ -701,12 +702,21 @@
 											}}</span>
 										</div>
 									</div>
+									<!-- //// Neoffice — `offersToGoOn`: the row also holds « Continue » -->
 									<div
-										v-if="canRetake || inVideo || retakeNote"
+										v-if="canRetake || inVideo || retakeNote || offersToGoOn"
 										class="flex flex-wrap items-center gap-3 pt-1"
 									>
 										<Button v-if="inVideo" @click="props.backToVideo()">
 											{{ __('Resume Video') }}
+										</Button>
+										<!-- //// Neoffice — see offersToGoOn -->
+										<Button
+											v-if="offersToGoOn"
+											variant="solid"
+											@click="emit('done')"
+										>
+											{{ opensNextLesson ? __('Continue') : __('Finish') }}
 										</Button>
 										<Button
 											v-if="canRetake"
@@ -787,10 +797,11 @@
 						<p v-if="endedNote" class="text-p-base text-ink-gray-7">
 							{{ endedNote }}
 						</p>
+						<!-- //// Neoffice — `offersToGoOn`, as above -->
 						<div
 							v-if="
 								quizSubmission.data.is_open_ended &&
-								(retakeNote || canRetake || inVideo)
+								(retakeNote || canRetake || inVideo || offersToGoOn)
 							"
 							class="flex flex-wrap items-center justify-between gap-3"
 						>
@@ -799,12 +810,21 @@
 								<Button v-if="inVideo" @click="props.backToVideo()">
 									{{ __('Resume Video') }}
 								</Button>
+								<!-- //// Neoffice — subtle beside « Continue »: see offersToGoOn -->
 								<Button
 									v-if="canRetake"
-									:variant="passed ? 'subtle' : 'solid'"
+									:variant="passed || offersToGoOn ? 'subtle' : 'solid'"
 									@click="resetQuiz()"
 								>
 									{{ __('Try again') }}
+								</Button>
+								<!-- //// Neoffice — see offersToGoOn -->
+								<Button
+									v-if="offersToGoOn"
+									variant="solid"
+									@click="emit('done')"
+								>
+									{{ opensNextLesson ? __('Continue') : __('Finish') }}
 								</Button>
 							</div>
 						</div>
@@ -1248,6 +1268,8 @@ const props = withDefaults(
 		inVideo?: boolean
 		//// Neoffice — set by QuizBlock.vue when the quiz runs in its window.
 		inWindow?: boolean
+		//// Neoffice — set by QuizBlock.vue: « Continue » on the result leads to the next lesson, and not only back to this one.
+		opensNextLesson?: boolean
 		backToVideo?: () => void
 		isEmbeddedInLesson?: boolean
 	}>(),
@@ -1255,10 +1277,14 @@ const props = withDefaults(
 		preview: false,
 		inVideo: false,
 		inWindow: false, //// Neoffice — see inWindow above
+		opensNextLesson: false, //// Neoffice — see opensNextLesson above
 		backToVideo: () => {},
 		isEmbeddedInLesson: false,
 	}
 )
+
+//// Neoffice — `done`: the learner has read the result and goes on; QuizBlock.vue closes its window.
+const emit = defineEmits<{ done: [] }>()
 
 const quizContainer = ref<HTMLElement | null>(null)
 const fullscreenReturnButton = ref<{ $el?: HTMLElement } | HTMLElement | null>(
@@ -2127,13 +2153,34 @@ const attemptsRemain = computed(
 		(attempts.data?.length ?? 0) < quiz.data.max_attempts
 )
 
-const canRetake = computed(
-	() => attemptsRemain.value && !endedOnViolations.value
+//// Neoffice ▼▼▼ — a quiz that is passed offers no « Try again »: upstream shows it whatever the score, and after a 5 out of 5 it
+//// was the only button of the window. Only a quiz with no pass mark still offers it, until every answer is right. In the window of a
+//// lesson the result ends with the way on instead; an AI lesson keeps its own Previous and Next (lessonNav.offered).
+const settled = computed(
+	() =>
+		passed.value &&
+		!quizSubmission.data?.is_open_ended &&
+		(passMark.value > 0 || resultPercent.value >= 100)
 )
+
+const canRetake = computed(
+	//// Neoffice — `settled`
+	() => attemptsRemain.value && !endedOnViolations.value && !settled.value
+)
+
+const offersToGoOn = computed(
+	() =>
+		props.inWindow &&
+		!lessonNav.offered &&
+		(!canRetake.value || Boolean(quizSubmission.data?.is_open_ended))
+)
+//// Neoffice ▲▲▲
 
 // Ending on violations says what to do next in the line above it.
 const retakeNote = computed(() => {
 	if (endedOnViolations.value) return ''
+	//// Neoffice — nothing left to try: see settled
+	if (settled.value) return ''
 	if (!attemptsRemain.value) return __('No attempts left.')
 	return attemptsLeft.value === null
 		? ''
@@ -2248,12 +2295,32 @@ const checkAnswer = (): void => {
 				if (!quiz.data?.show_answers) {
 					resetQuestion()
 				}
+				//// Neoffice — see goOnAfterRightAnswer
+				else if (
+					details.type == 'Choices'
+						? Array.isArray(data) && choiceCorrect.value
+						: Boolean(data)
+				) {
+					goOnAfterRightAnswer()
+				}
 			},
 			onError(error) {
 				console.error(error)
 			},
 		}
 	)
+}
+
+//// Neoffice — added: a right answer opens the next question by itself, and the last one hands the quiz in. Upstream stops on
+//// every answer with its explanation and a Next button, which doubled the clicks of a learner who makes no mistake. A wrong
+//// answer still stops there: that is where the explanation is read. An author's preview never hands in.
+const goOnAfterRightAnswer = (): void => {
+	if (activeQuestion.value < questions.value.length) {
+		toast.success(__('Correct answer'))
+		nextQuestion()
+	} else if (!props.preview) {
+		submitQuiz()
+	}
 }
 
 const addToLocalStorage = (): void => {
