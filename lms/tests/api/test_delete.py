@@ -491,6 +491,30 @@ class TestCategoryDeletion(DeletionTestBase):
 			delete_category("No Such Category")
 
 
+# //// Neoffice — added class: upstream plays the deletions with an instructor who is a Moderator too.
+class TestCourseCreatorDeletesTheirOwnLesson(DeletionTestBase):
+	def setUp(self):
+		super().setUp()
+		self.chapter = self._add_chapter("Chapter 1", 1)
+		self.lesson = self._add_lesson(self.chapter, "Lesson 1", 1)
+		self.author = self._create_user("author.only@example.com", "Author", "Only", ["Course Creator"])
+		self.colleague = self._create_user("other.author@example.com", "Other", "Author", ["Course Creator"])
+		frappe.db.set_value("LMS Course", self.course.name, "owner", self.author.email)
+
+	def test_the_author_deletes_a_lesson_of_their_course(self):
+		frappe.set_user(self.author.email)
+		delete_lesson(self.lesson.name, self.chapter.name)
+		self.assertFalse(frappe.db.exists("Course Lesson", self.lesson.name))
+
+	def test_another_course_creator_does_not(self):
+		frappe.set_user(self.colleague.email)
+		with self.assertRaises(frappe.PermissionError):
+			delete_lesson(self.lesson.name, self.chapter.name)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.delete_doc("Course Lesson", self.lesson.name)
+		self.assertTrue(frappe.db.exists("Course Lesson", self.lesson.name))
+
+
 class TestStudentCannotDelete(DeletionTestBase):
 	def setUp(self):
 		super().setUp()

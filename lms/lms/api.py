@@ -1667,7 +1667,11 @@ def _delete_lesson(lesson: str, chapter: str) -> None:
 	frappe.db.delete("Lesson Reference", {"parent": chapter, "lesson": lesson})
 	update_index(lessons, chapter)
 	# Its discussions, progress and watch time go in CourseLesson.on_trash.
-	frappe.delete_doc("Course Lesson", lesson)
+	# //// Neoffice — `ignore_permissions`, as for the lessons of a chapter (CourseChapter._delete_lessons): `delete_lesson` has
+	# //// just asked who writes this course. Upstream lets a Course Creator delete their course or a chapter of it, but their role
+	# //// has no `delete` on a lesson: the outline offered them « Delete », and the server refused their own lesson. Goes with
+	# //// upstream's role « LMS Instructor », which has it.
+	frappe.delete_doc("Course Lesson", lesson, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
