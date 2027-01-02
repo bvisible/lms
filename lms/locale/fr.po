@@ -24497,3 +24497,11 @@ msgstr "Une ou deux phrases sous le titre, pour un visiteur qui ne vous connaît
 msgctxt "Price of a course"
 msgid "from {0}"
 msgstr "dès {0}"
+
+#: frontend/src/components/GuidedTour.vue
+msgid "Guided tour"
+msgstr "Visite guidée"
+
+#: frontend/src/components/GuidedTour.vue
+msgid "Steps still to watch: {0}"
+msgstr "Étapes encore à regarder : {0}"

@@ -87,6 +87,18 @@ describe('hasVideoContent', () => {
 		).toBe(true)
 	})
 
+	//// Neoffice — a guided tour is the film of its lesson, written in the body or kept by the editor.
+	it('detects a guided tour', () => {
+		const macro = '{{ GuidedTour("make-a-quotation") }}'
+		const kept = (source: string) =>
+			hasVideoContent({
+				content: JSON.stringify({ blocks: [{ type: 'lessonSource', data: { source } }] }),
+			})
+		expect(hasVideoContent({ body: `intro\n\n${macro}` })).toBe(true)
+		expect(kept(macro)).toBe(true)
+		expect(kept('> a quotation')).toBe(false)
+	})
+
 	it('returns false for text-only lessons and bad input', () => {
 		expect(hasVideoContent(null)).toBe(false)
 		expect(hasVideoContent({ body: 'just text' })).toBe(false)

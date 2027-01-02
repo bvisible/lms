@@ -56,7 +56,6 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	update_enrollment,
 	update_program_progress,
 )
-
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
@@ -351,6 +350,9 @@ AI_LESSON_ICONS = {
 def get_lesson_icon(body: str, content: str):
 	from lms.lms.embeds import get_embed_config, is_tracked_video_block
 
+	# //// Neoffice — a guided tour is the film of its lesson (see neoffice_guided_tour.py).
+	from lms.lms.neoffice_guided_tour import has_guided_tour, is_guided_tour_block
+
 	if content:
 		config = get_embed_config()
 		for block in get_editorjs_blocks(content):
@@ -364,6 +366,9 @@ def get_lesson_icon(body: str, content: str):
 				return "icon-youtube"
 
 			if is_tracked_video_block(block, config):
+				return "icon-youtube"
+			# //// Neoffice — a guided tour is the film of its lesson (see neoffice_guided_tour.py).
+			if is_guided_tour_block(block):
 				return "icon-youtube"
 
 			if block.get("type") == "quiz":
@@ -383,7 +388,12 @@ def get_lesson_icon(body: str, content: str):
 
 	macros = find_macros(body)
 	for macro in macros:
-		if macro[0] == "YouTubeVideo" or macro[0] == "Video":
+		# //// Neoffice — a guided tour added to upstream's two macros.
+		if (
+			macro[0] == "YouTubeVideo"
+			or macro[0] == "Video"
+			or (macro[0] == "GuidedTour" and has_guided_tour(body))
+		):
 			return "icon-youtube"
 		elif macro[0] == "Quiz":
 			return "icon-quiz"

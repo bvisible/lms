@@ -54,6 +54,11 @@
 		<div v-else-if="block.includes('{{ InstanceLink')">
 			<InstanceLink v-if="parseInstanceLink(block)" v-bind="parseInstanceLink(block)" />
 		</div>
+		<!-- //// Neoffice — the `{{ GuidedTour("…") }}` branch: the film of the software cut in steps and chapters, watched or done, on the one
+		     school that has a player for them; nothing elsewhere (see GuidedTour.vue and utils/guidedTour.ts). -->
+		<div v-else-if="block.includes('{{ GuidedTour')">
+			<GuidedTour v-if="getId(block)" :name="getId(block)" />
+		</div>
 		<div v-else-if="block.includes('{{ Video')">
 			<!-- //// Neoffice — the film has the width of the text above it (the lesson column is centred and capped, see `.neo-lesson-column` in Lesson.vue),
 			     with 24px above and below (as the images of the lesson and the clips of the manual) and rounded corners (Daniel, 10 October 2026: "align the two, film and text"). The pop-up
@@ -136,6 +141,8 @@ import SecureVideo from '@/components/SecureVideo.vue'
 //// Neoffice — the link of a lesson to the learner's own Neoffice.
 import InstanceLink from '@/components/InstanceLink.vue'
 import { parseInstanceLink } from '@/utils/instanceLink'
+//// Neoffice — the film of the software cut in steps and chapters.
+import GuidedTour from '@/components/GuidedTour.vue'
 import PdfBlock from '@/components/PdfBlock.vue'
 //// Neoffice — upstream has its markdown-it here; it is shared with the editor, so that both read a lesson the same way.
 import { renderMarkdown, splitLessonBody } from '@/utils/lessonMarkdown'

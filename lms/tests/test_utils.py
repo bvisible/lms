@@ -470,6 +470,23 @@ class TestGetLessonIcon(unittest.TestCase):
 		content = _content({"type": "upload", "data": {"file_type": "mp4"}})
 		self.assertEqual(get_lesson_icon("", content), "icon-youtube")
 
+	# //// Neoffice — a guided tour is the film of its lesson, written in the body or kept by the editor; only on the school that
+	# has a player for them.
+	def test_guided_tour_icon(self):
+		macro = '{{ GuidedTour("make-a-quotation") }}'
+		body = f"Text\n\n{macro}\n\nEnd"
+		kept = _content({"type": "lessonSource", "data": {"source": macro}})
+		with patch("lms.lms.neoffice_guided_tour.tour_player", return_value="/tour"):
+			self.assertEqual(get_lesson_icon(body, None), "icon-youtube")
+			self.assertEqual(get_lesson_icon("", kept), "icon-youtube")
+			for source in ('{{ InstanceLink("/app/item", "Items") }}', "GuidedTour", None, 3):
+				with self.subTest(source=source):
+					other = _content({"type": "lessonSource", "data": {"source": source}})
+					self.assertEqual(get_lesson_icon("", other), "icon-list")
+		with patch("lms.lms.neoffice_guided_tour.tour_player", return_value=""):
+			self.assertEqual(get_lesson_icon(body, None), "icon-list")
+			self.assertEqual(get_lesson_icon("", kept), "icon-list")
+
 	def test_quiz_assignment_program_icons(self):
 		cases = {
 			"quiz": "icon-quiz",

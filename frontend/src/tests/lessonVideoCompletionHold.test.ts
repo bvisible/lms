@@ -158,6 +158,13 @@ vi.stubGlobal('__', translateStub)
 
 import Lesson from '@/pages/Lesson.vue'
 import { markLessonProgress } from '@/utils/markLessonProgress'
+//// Neoffice — the guided tours (see the last describe).
+import {
+	guidedTours,
+	registerGuidedTour,
+	unregisterGuidedTour,
+	type GuidedTour,
+} from '@/utils/guidedTour'
 
 const SAVE_PROGRESS =
 	'lms.lms.doctype.course_lesson.course_lesson.save_progress'
@@ -457,5 +464,107 @@ describe('a Bunny Stream lesson', () => {
 			})
 		)
 		expect(findResource(SAVE_PROGRESS).submit).toHaveBeenCalled()
+	})
+})
+
+//// Neoffice — a guided tour is the film of its lesson, in a frame: neither a <video> nor a Plyr player (utils/guidedTour.ts).
+describe('a lesson whose film is a guided tour', () => {
+	const ENDS = [3, 8, 12]
+	const WATCH = 'lms.lms.api.track_video_watch_duration'
+	let tour: GuidedTour
+
+	const openTour = async (
+		{ enforce = 1, before, early }: { enforce?: number; before?: string; early?: (tour: GuidedTour) => void } = {}
+	): Promise<void> => {
+		settings.data = { enforce_video_completion: enforce }
+		players.list = []
+		wrapper = await mountLesson()
+		findResource('lms.lms.utils.get_lesson').data = {
+			...enrolledLesson,
+			videos: before ? [{ source: 'tour:make-a-quotation', watch_time: before }] : [],
+		}
+		// The component registers when the content of the lesson is drawn, before the page has done its setup.
+		tour = registerGuidedTour('make-a-quotation')
+		early?.(tour)
+		await flushPromises()
+	}
+	const watchAll = async (): Promise<void> => {
+		tour.ends = ENDS
+		tour.seen.push(1, 2, 3)
+		await flushPromises()
+	}
+	const saved = () => findResource(SAVE_PROGRESS).submit
+	const written = () => callMock.mock.calls.filter(([method]) => method === WATCH).map(([, args]) => (args as any).videos)
+
+	afterEach(() => {
+		guidedTours.value.slice().forEach(unregisterGuidedTour)
+		document.body.innerHTML = ''
+	})
+
+	it('waits for the tour: a passed quiz does not finish it', async () => {
+		await openTour()
+		tour.ends = ENDS
+		tour.seen.push(1, 2)
+		await flushPromises()
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(0)
+		expect(saved()).not.toHaveBeenCalled()
+	})
+
+	it('is finished with the last step, and writes that it was watched', async () => {
+		await openTour()
+		await watchAll()
+		expect(saved()).toHaveBeenCalledTimes(1)
+		expect(written().at(-1)).toEqual([{ source: 'tour:make-a-quotation', watch_time: 12 }])
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('does not wait for a tour watched on an earlier visit', async () => {
+		await openTour({ before: '12.0' })
+		tour.ends = ENDS
+		await flushPromises()
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('nor when its player was quicker than the page', async () => {
+		await openTour({ before: '12.0', early: (t) => (t.ends = ENDS) })
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('waits for a film beside the tour', async () => {
+		const film = document.createElement('video')
+		film.src = 'https://example.com/files/intro.mp4'
+		Object.defineProperty(film, 'duration', { value: 100 })
+		document.body.appendChild(film)
+		await openTour()
+		await watchAll()
+		expect(saved()).not.toHaveBeenCalled()
+		film.dispatchEvent(new Event('ended'))
+		expect(saved()).toHaveBeenCalledTimes(1)
+	})
+
+	it('waits for the tour beside a film', async () => {
+		const film = document.createElement('video')
+		film.src = 'https://example.com/files/intro.mp4'
+		Object.defineProperty(film, 'duration', { value: 100 })
+		document.body.appendChild(film)
+		await openTour()
+		film.dispatchEvent(new Event('ended'))
+		expect(saved()).not.toHaveBeenCalled()
+		await watchAll()
+		expect(saved()).toHaveBeenCalledTimes(1)
+	})
+
+	it.each(['before', 'after'])('does not hold the lesson for a tour that cannot play (said %s the page is ready)', async (when) => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
+		const fail = (t: GuidedTour) => void (t.failed = true)
+		await openTour(when === 'before' ? { early: fail } : {})
+		if (when === 'after') fail(guidedTours.value[0])
+		await flushPromises()
+		markLessonProgress()
+		expect(markCalls()).toHaveLength(1)
 	})
 })

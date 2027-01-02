@@ -79,6 +79,21 @@
 									:src="safeUrl(currentTab)"
 								></div>
 							</div>
+							<!-- //// Neoffice — a guided tour is a page, not a film file (see utils/guidedTour.ts). A plain frame here: it must not count as
+							     a tour of the lesson behind this window. -->
+							<iframe
+								v-else-if="isTourSource(currentTab)"
+								:src="
+									safeUrl(
+										tourAddress(
+											school.settings?.data?.guided_tour_player,
+											tourOfSource(currentTab)
+										)
+									)
+								"
+								:title="__('Guided tour')"
+								class="block aspect-video min-h-80 w-full rounded-5 border-0"
+							></iframe>
 							<VideoBlock v-else :file="currentTab" />
 						</div>
 					</div>
@@ -99,6 +114,9 @@ import { enablePlyr, formatTimestamp } from '@/utils'
 import VideoBlock from '@/components/VideoBlock.vue'
 import NumberChartGraph from '@/components/NumberChartGraph.vue'
 import { safeUrl } from '@/utils/safeUrl'
+//// Neoffice — see the block marker above: a guided tour in the statistics.
+import { isTourSource, tourAddress, tourOfSource } from '@/utils/guidedTour'
+import { useSettings } from '@/stores/settings'
 
 /* Responsive layout notes (Tailwind classes live in the template):
    - The member list / chart+player split stacks below `sm`; only above `sm` is
@@ -118,6 +136,8 @@ import { safeUrl } from '@/utils/safeUrl'
      panel in dark mode, i.e. no visible hover state there at all. */
 const show = defineModel<boolean | undefined>()
 const currentTab = ref<string>('')
+//// Neoffice — it knows where the player of the guided tours is.
+const school = useSettings()
 const searchText = ref<string>('')
 type Filters = {
 	lesson: string | undefined

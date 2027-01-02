@@ -73,6 +73,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificat
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.neoffice_guided_tour import tour_player  # //// Neoffice — see get_lms_settings
 from lms.lms.neoffice_translations import ONE_WEEK  # //// Neoffice — see get_translations
 from lms.lms.payments import get_own_billing_address  # //// Neoffice — see validate_billing_access
 from lms.lms.people import forget_evaluator, is_grader
@@ -2877,6 +2878,9 @@ def get_lms_settings():
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
 	settings["primary_currency"] = get_primary_currency()
 	settings["embeds"] = get_embed_config()
+	# //// Neoffice — the page that plays the guided tours, on the one school that has them (neoffice_guided_tour.py).
+	if player := tour_player():
+		settings["guided_tour_player"] = player
 
 	return settings
 

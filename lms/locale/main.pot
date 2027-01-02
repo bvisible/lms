@@ -18373,3 +18373,11 @@ msgstr ""
 msgctxt "Price of a course"
 msgid "from {0}"
 msgstr ""
+
+#: frontend/src/components/GuidedTour.vue
+msgid "Guided tour"
+msgstr ""
+
+#: frontend/src/components/GuidedTour.vue
+msgid "Steps still to watch: {0}"
+msgstr ""

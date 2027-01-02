@@ -595,6 +595,14 @@ import {
 	getSecureVideoDetails,
 	secureVideoSources,
 } from '@/utils/secureVideo'
+//// Neoffice — the guided tours of the page, films cut in steps whose player is a frame (added file).
+import {
+	getGuidedTourDetails,
+	guidedTourFailed,
+	guidedTours,
+	guidedToursWatched,
+	recallGuidedTours,
+} from '@/utils/guidedTour'
 import EditorJS from '@editorjs/editorjs'
 //// Neoffice — added file: who takes a course they manage.
 import { takesCourse } from '@/utils/ownCourse'
@@ -669,6 +677,8 @@ interface LessonPayload {
 	membership?: { progress?: number } | null
 	content?: string | null
 	instructor_content?: string | null
+	//// Neoffice — what the learner watched in it, where the guided tours start from.
+	videos?: WatchedVideo[] | null
 }
 
 interface OutlineChapter {
@@ -1373,6 +1383,8 @@ const trackVideoWatchDuration = () => {
 	// Infomaniak iframes report their position over postMessage, not through
 	// the DOM, so they are collected from their own registry.
 	videoDetails = videoDetails.concat(getSecureVideoDetails())
+	//// Neoffice — the fourth source of watch time: the guided tours.
+	videoDetails = videoDetails.concat(getGuidedTourDetails())
 	call('lms.lms.api.track_video_watch_duration', {
 		lesson: lesson.data.name,
 		videos: videoDetails,
@@ -1392,12 +1404,28 @@ const pageFilms = (): HTMLVideoElement[] =>
 //// Neoffice — the films watched to their end, on this visit or on an earlier one: such a film is put back at its start, so its
 //// position no longer says it was watched.
 const watchedFilms = new WeakSet<HTMLVideoElement>()
+//// Neoffice — a guided tour beside the films is waited for too.
 const pageFilmsAllWatched = (): boolean =>
+	guidedToursWatched.value &&
 	allFilmsWatched(
 		pageFilms().map((film) =>
 			watchedFilms.has(film) ? { currentTime: film.duration, duration: film.duration } : film
 		)
 	)
+//// Neoffice — the last step of a guided tour was watched, on this visit or on an earlier one: that is the end of a film.
+const onGuidedToursWatched = (): void => {
+	if (!guidedTours.value.length || !guidedToursWatched.value) return
+	if (!pageFilms().length || pageFilmsAllWatched()) markProgress()
+}
+watch(guidedToursWatched, (watched) => {
+	if (!watched || !guidedTours.value.length) return
+	onGuidedToursWatched()
+	trackVideoWatchDuration()
+})
+watch(guidedTourFailed, (failed) => {
+	if (failed && Number(settingsStore.settings?.data?.enforce_video_completion ?? 0))
+		fallbackToDwellTimer('guided-tour-error')
+})
 //// Neoffice — the same file on another address of the same school (its own domain, the server's) is the same film; upstream compares
 //// whole addresses, so the learner had to watch it again.
 const isSameFilm = (one: string, other: string): boolean => {
@@ -1448,6 +1476,8 @@ const cleanYouTubeUrl = (url: string): string => {
 watch(
 	() => lesson.data,
 	async (data: LessonPayload) => {
+		//// Neoffice — before the lesson is drawn: its guided tours start from what was watched on an earlier visit.
+		recallGuidedTours(data?.videos)
 		// Settings drive which embeds render, dwell and enforcement; await
 		// them so the first render and timer use the admin's values.
 		if (settingsStore.settings?.promise) {
@@ -1467,6 +1497,8 @@ watch(
 			//// it complete on its own — the exact thing enforce_video_completion exists to stop.
 			plyrSources.value.length > 0 ||
 			secureVideoSources.value.length > 0 ||
+			//// Neoffice — and a guided tour.
+			guidedTours.value.length > 0 ||
 			!!document.querySelector('video')
 		const enforceVideo = Boolean(
 			Number(settingsStore.settings?.data?.enforce_video_completion ?? 0)
@@ -1478,7 +1510,8 @@ watch(
 		// playthrough.
 		// A quiz or assignment submit would otherwise complete the lesson before
 		// the enforced video is watched; markProgress releases the hold.
-		if (!shouldStartDwellTimer({ hasVideo: hasVideoListener, enforceVideo })) {
+		//// Neoffice — a guided tour that already said it cannot play is no film to wait for (see guidedTourFailed above).
+		if (!shouldStartDwellTimer({ hasVideo: hasVideoListener && !guidedTourFailed.value, enforceVideo })) {
 			clearInterval(timerInterval)
 			holdLessonCompletion()
 		} else {
@@ -1486,6 +1519,8 @@ watch(
 		}
 		// After the hold, so a video resumed at its end can release it.
 		updateVideoWatchDuration()
+		//// Neoffice — the same for a guided tour whose player was quicker than the hold.
+		onGuidedToursWatched()
 		if (
 			shouldAttachVideoFallback({ hasVideo: hasVideoListener, enforceVideo })
 		) {
@@ -1571,7 +1606,7 @@ const attachVideoEndedListeners = () => {
 		//// The films are the page's <video> elements: a lesson whose players are all iframes (YouTube, Vimeo, Bunny Stream)
 		//// has none, and the end of its player completes it, as upstream does.
 		if (event?.target instanceof HTMLVideoElement) watchedFilms.add(event.target)
-		if (!pageFilms().length || pageFilmsAllWatched()) markProgress()
+		if (pageFilms().length ? pageFilmsAllWatched() : guidedToursWatched.value) markProgress()
 		trackVideoWatchDuration()
 	}
 

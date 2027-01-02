@@ -38,6 +38,11 @@ vi.mock('@/components/InstanceLink.vue', async () => {
 	}
 })
 
+vi.mock('@/components/GuidedTour.vue', async () => {
+	const { h } = await import('vue')
+	return { default: { props: ['name'], render: (self: { name: string }) => h('p', [h('a', { href: self.name }, 'tour')]) } }
+})
+
 const { getEditorTools, sanitizeEditorJs } = await import('@/utils')
 const { default: LessonContent } = await import('@/components/LessonContent.vue')
 
@@ -118,6 +123,7 @@ const lessons: Record<string, string> = {
 	'a quiz, a film and a YouTube video':
 		'Watch:\n\n{{ Video("/files/film.mp4") }}\n\n{{ YouTubeVideo("abc123") }}\n\n{{ Quiz("quiz-1") }}\n\nEnd.',
 	'a link to the learner\'s own Neoffice': '{{ InstanceLink("/app/item/new", "Create an item") }}',
+	'a guided tour': 'Watch:\n\n{{ GuidedTour("make-a-quotation") }}\n\nEnd.',
 	'braces that are not a macro': 'Write {{ customer_name }} in the letter',
 	'instructions with a backslash': 'Folder C:\\users\\u003cb and \\\\server',
 }

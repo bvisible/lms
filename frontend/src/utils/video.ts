@@ -46,18 +46,23 @@ export function hasVideoContent(
 	//// Neoffice — 36c69d63: the macro name added to upstream's alternation.
 	// SecureVideo is the Neoffice macro for subscription-gated Infomaniak videos;
 	// without it here, those lessons lose the Video Statistics affordance.
-	if (lesson.body && /\{\{ (YouTubeVideo|SecureVideo|Video)\(/.test(lesson.body))
+	// GuidedTour is the film of the software cut in steps (utils/guidedTour.ts).
+	if (lesson.body && /\{\{ (YouTubeVideo|SecureVideo|GuidedTour|Video)\(/.test(lesson.body))
 		return true
 	if (lesson.content) {
 		try {
 			const blocks = JSON.parse(lesson.content)?.blocks || []
 			return blocks.some(
-				(block: { type?: string; data?: { file_type?: string } }) =>
+				//// Neoffice — `source`: a guided tour kept by the editor, see below.
+				(block: { type?: string; data?: { file_type?: string; source?: string } }) =>
 					block.type === 'embed' ||
 					//// Neoffice — 8aa18a4b: the EditorJS block type added to upstream's test.
 					// The protected-video block counts too, or a lesson made of
 					// one Infomaniak video would look like a lesson with none.
 					block.type === 'secureVideo' ||
+					//// Neoffice — a guided tour once its lesson went through the editor: kept as its source (utils/lessonSource.ts).
+					(block.type === 'lessonSource' &&
+						Boolean(block.data?.source?.includes('{{ GuidedTour('))) ||
 					(block.type === 'upload' &&
 						VIDEO_FILE_TYPES.includes(block.data?.file_type ?? ''))
 			)

@@ -24,6 +24,9 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
+
+# //// Neoffice — a guided tour is the film of its lesson (lesson_has_video, _is_video_block).
+from lms.lms.neoffice_guided_tour import has_guided_tour, is_guided_tour_block
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
@@ -838,6 +841,9 @@ def lesson_has_video(lesson: str) -> bool:
 	if details.content:
 		config = get_embed_config()
 		return any(_is_video_block(block, config) for block in get_editorjs_blocks(details.content))
+	# //// Neoffice — a guided tour is a film too: without this a passed quiz finished the lesson before its tour was watched.
+	if has_guided_tour(details.body):
+		return True
 	return any(name in ("YouTubeVideo", "Video") for name, _value in find_macros(details.body or ""))
 
 
@@ -845,7 +851,8 @@ def _is_video_block(block: dict, config: dict) -> bool:
 	data = block.get("data") or {}
 	if block.get("type") == "upload":
 		return (data.get("file_type") or "").lower() in VIDEO_FILE_TYPES
-	return is_tracked_video_block(block, config)
+	# //// Neoffice — see the marker in lesson_has_video.
+	return is_tracked_video_block(block, config) or is_guided_tour_block(block)
 
 
 def is_lesson_locked_for(course: str, lesson: str, member: str) -> bool:

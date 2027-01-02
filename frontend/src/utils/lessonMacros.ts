@@ -66,9 +66,9 @@ export function fileExtension(url: string): string {
 //// At the merge: keep our loop and take what upstream adds to the macro branches.
 const MACRO =
 	/(\{\{ (?:YouTubeVideo|Quiz|SecureVideo|Video|Audio|PDF|Embed)\((?:"[^"']+"|'[^"']+')\)\s*\}\})/
-// A macro that no block stands for (InstanceLink) or that is not well written: the page of the learner decides what it shows.
+//// Neoffice — a macro that no block stands for (InstanceLink, GuidedTour) or that is not well written: the page of the learner decides what it shows.
 const OTHER_MACRO =
-	/\{\{ (?:InstanceLink|YouTubeVideo|Quiz|SecureVideo|Video|Audio|PDF|Embed)/
+	/\{\{ (?:InstanceLink|GuidedTour|YouTubeVideo|Quiz|SecureVideo|Video|Audio|PDF|Embed)/
 export function convertBodyToBlocks(lessonData: LessonBodyData): EditorBlock[] {
 	let blocks: EditorBlock[] = []
 	// Dedupe a video shared by the youtube field and body macro.

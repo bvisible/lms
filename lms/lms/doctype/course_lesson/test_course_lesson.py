@@ -1574,6 +1574,33 @@ class TestEmbedEnforcement(BaseTestUtils):
 		self.assertFalse(video_holds_completion(lesson.name))
 		self.assertEqual(get_lesson_icon("", lesson.content), "icon-list")
 
+	# //// Neoffice — a guided tour holds the lesson as a film does: its quiz alone must not finish it. Only on the school that has a
+	# player for them: elsewhere the browser shows nothing, and a lesson held for a film nobody sees would never end.
+	def test_guided_tour_holds_completion(self):
+		self.settings.enforce_video_completion = 1
+		self.settings.save()
+		macro = '{{ GuidedTour("make-a-quotation") }}'
+		kept = _content({"type": "lessonSource", "data": {"source": macro}})
+		lesson = self.lesson_with("Guided Tour", NON_EMBED_BLOCKS["paragraph"])
+		self.assertFalse(video_holds_completion(lesson.name))
+		for written in ({"body": macro, "content": None}, {"body": None, "content": kept}):
+			frappe.db.set_value("Course Lesson", lesson.name, written)
+			for player, held in (("/tour", True), ("", False)):
+				with (
+					self.subTest(written=written, player=player),
+					patch("lms.lms.neoffice_guided_tour.tour_player", return_value=player),
+				):
+					self.assertEqual(video_holds_completion(lesson.name), held)
+
+	# //// Neoffice — see above: the page learns of the player from the settings, and only there.
+	def test_only_the_school_with_a_player_sends_its_address(self):
+		from lms.lms.api import get_lms_settings
+
+		with patch("lms.lms.api.tour_player", return_value="/tour"):
+			self.assertEqual(get_lms_settings().guided_tour_player, "/tour")
+		with patch("lms.lms.api.tour_player", return_value=""):
+			self.assertNotIn("guided_tour_player", get_lms_settings())
+
 	def convert_legacy_youtube(self, title, **legacy_fields):
 		lesson = self.lesson_with(title, NON_EMBED_BLOCKS["paragraph"])
 		frappe.db.set_value("Course Lesson", lesson.name, legacy_fields)
