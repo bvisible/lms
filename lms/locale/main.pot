@@ -18331,3 +18331,31 @@ msgstr ""
 msgid "{} Published"
 msgstr ""
 
+#: lms/www/our_courses.py
+msgid "Online courses, to follow when you like and at your own pace."
+msgstr ""
+
+#: lms/www/our-courses.html
+msgid "See the course"
+msgstr ""
+
+#: lms/www/our_courses.py
+msgctxt "Our courses"
+msgid "All"
+msgstr ""
+
+#: lms/lms/neoffice_commerce.py
+msgid "Title of the courses page"
+msgstr ""
+
+#: lms/lms/neoffice_commerce.py
+msgid "Introduction of the courses page"
+msgstr ""
+
+#: lms/lms/neoffice_commerce.py
+msgid "Left empty, the page is called « Our courses »."
+msgstr ""
+
+#: lms/lms/neoffice_commerce.py
+msgid "One or two sentences under the title, for a visitor who does not know you yet."
+msgstr ""

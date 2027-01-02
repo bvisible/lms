@@ -151,6 +151,24 @@ SETTINGS_FIELDS = {
             "label": "Status of the page",
             "insert_after": "neo_show_on_website",
         },
+        # The page's own words (2027-01-02), as on the jobs page of HR's settings: what a house teaches is
+        # its business, and the page was written for one trade. Empty, it says neutral ones.
+        {
+            "fieldname": "neo_courses_title",
+            "fieldtype": "Data",
+            "label": "Title of the courses page",
+            "insert_after": "neo_page_status",
+            "depends_on": "neo_show_on_website",
+            "description": "Left empty, the page is called « Our courses ».",
+        },
+        {
+            "fieldname": "neo_courses_intro",
+            "fieldtype": "Small Text",
+            "label": "Introduction of the courses page",
+            "insert_after": "neo_courses_title",
+            "depends_on": "neo_show_on_website",
+            "description": "One or two sentences under the title, for a visitor who does not know you yet.",
+        },
         # ------------------------------------------------------------------
         # Les vidéos. La configuration existait — dans `site_config.json`,
         # c'est-à-dire nulle part pour qui n'a pas de terminal.
@@ -164,7 +182,7 @@ SETTINGS_FIELDS = {
             "fieldname": "neo_video_section",
             "fieldtype": "Section Break",
             "label": "Videos (Infomaniak VOD)",
-            "insert_after": "neo_page_status",
+            "insert_after": "neo_courses_intro",
             # Ouverte. Repliée, elle cachait la seule réponse à « où se règlent
             # les vidéos ? » derrière un chevron que personne n'ouvre.
             "collapsible": 0,
@@ -242,7 +260,7 @@ def setup_custom_fields():
     create_custom_fields(ITEM_FIELDS, ignore_validate=True)
     create_custom_fields(SETTINGS_FIELDS, ignore_validate=True)
     _move_the_catalogue_section()
-    _put_the_video_section_after_the_page_status()
+    _put_the_video_section_after_the_page_settings()
     _hide_the_inert_switches()
     _fold_the_lms_checkout_away()
     _tell_the_truth_about_signup()
@@ -513,18 +531,19 @@ def _move_the_catalogue_section():
     frappe.clear_cache(doctype="LMS Settings")
 
 
-def _put_the_video_section_after_the_page_status():
-    """The status line sits right under the switch, and the video section follows it.
+def _put_the_video_section_after_the_page_settings():
+    """The status line and the page's words sit right under the switch, and the video section follows them.
 
-    Both fields were anchored on the switch: `create_custom_fields` leaves the anchor of a field
-    that already exists alone, and two fields on one anchor have no order of their own.
+    `create_custom_fields` leaves the anchor of a field that already exists alone, and two fields on one
+    anchor have no order of their own.
     """
+    last = "neo_courses_intro"
     name = frappe.db.get_value("Custom Field", {"dt": "LMS Settings", "fieldname": "neo_video_section"}, "name")
-    if not name or frappe.db.get_value("Custom Field", name, "insert_after") == "neo_page_status":
+    if not name or frappe.db.get_value("Custom Field", name, "insert_after") == last:
         return
-    if not frappe.db.exists("Custom Field", {"dt": "LMS Settings", "fieldname": "neo_page_status"}):
+    if not frappe.db.exists("Custom Field", {"dt": "LMS Settings", "fieldname": last}):
         return
-    frappe.db.set_value("Custom Field", name, "insert_after", "neo_page_status")
+    frappe.db.set_value("Custom Field", name, "insert_after", last)
     frappe.clear_cache(doctype="LMS Settings")
 
 

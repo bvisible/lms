@@ -19076,26 +19076,6 @@ msgid "Our courses"
 msgstr "Nos formations"
 
 #: lms/www/nos-formations.html
-msgid "Practise at your own pace"
-msgstr "Pratiquez à votre rythme"
-
-#: lms/www/nos-formations.html
-msgid "Start free"
-msgstr "Commencer gratuitement"
-
-#: lms/www/nos-formations.html
-msgid "The programmes"
-msgstr "Les programmes"
-
-#: lms/www/nos-formations.html
-msgid "Read the course"
-msgstr "Lire le cours"
-
-#: lms/www/nos-formations.html
-msgid "See the programme"
-msgstr "Voir le programme"
-
-#: lms/www/nos-formations.html
 msgid "Buy"
 msgstr "Acheter"
 
@@ -19118,26 +19098,6 @@ msgstr "{0} mois d'accès"
 #: lms/www/nos-formations.html
 msgid "Yoga"
 msgstr "Yoga"
-
-#: lms/www/nos-formations.html
-msgid "Illustrated guides, filmed sessions and progressive programmes. Start with the free courses — no account needed to read them — and go further when you feel like it."
-msgstr "Des guides illustrés, des séances filmées et des programmes progressifs. Commencez par les cours gratuits — aucun compte n'est demandé pour les lire — et allez plus loin quand vous en avez envie."
-
-#: lms/www/nos-formations.html
-msgid "Readable straight away, with nothing to pay and nothing to sign up for."
-msgstr "Lisibles tout de suite, sans rien payer et sans s'inscrire."
-
-#: lms/www/nos-formations.html
-msgid "Filmed sessions, reserved for members. Buy once, access for the stated period."
-msgstr "Des séances filmées, réservées aux inscrits. Un achat, un accès pour la durée indiquée."
-
-#: lms/www/nos-formations.html
-msgid "Every programme opens with a free lesson, so you can try before you buy."
-msgstr "Chaque programme s'ouvre sur une leçon offerte, pour essayer avant d'acheter."
-
-#: lms/www/nos-formations.html
-msgid "Browse the whole catalogue"
-msgstr "Parcourir tout le catalogue"
 
 #: lms/lms/neoffice_commerce.py
 msgid "Online Course"
@@ -19218,14 +19178,6 @@ msgstr "Montrer les formations sur le site"
 #: lms/www/nos-formations.html
 msgid "Adds « Our courses » to the site menu and opens /our-courses. Off, the page and the menu entry disappear."
 msgstr "Ajoute « Nos formations » au menu du site et ouvre /our-courses. Décochée, la page et l'entrée de menu disparaissent."
-
-#: lms/www/nos-formations.html
-msgid "No course in this category yet."
-msgstr "Aucune formation dans cette catégorie pour l'instant."
-
-#: lms/www/nos-formations.html
-msgid "See them all"
-msgstr "Voir toutes les formations"
 
 #: lms/lms/neoffice_commerce.py
 msgid "Two checkouts for the same course"
@@ -24503,3 +24455,32 @@ msgstr "a suivi avec succès la formation {0} et validé toutes les évaluations
 #: lms/lms/print_format/certificate/certificate.json
 msgid "Evaluated By"
 msgstr "Évalué par"
+
+#: lms/www/our_courses.py
+msgid "Online courses, to follow when you like and at your own pace."
+msgstr "Des formations en ligne, à suivre quand vous voulez et à votre rythme."
+
+#: lms/www/our-courses.html
+msgid "See the course"
+msgstr "Voir la formation"
+
+#: lms/www/our_courses.py
+msgctxt "Our courses"
+msgid "All"
+msgstr "Toutes"
+
+#: lms/lms/neoffice_commerce.py
+msgid "Title of the courses page"
+msgstr "Titre de la page des formations"
+
+#: lms/lms/neoffice_commerce.py
+msgid "Introduction of the courses page"
+msgstr "Introduction de la page des formations"
+
+#: lms/lms/neoffice_commerce.py
+msgid "Left empty, the page is called « Our courses »."
+msgstr "Laissé vide, la page s'appelle « Nos formations »."
+
+#: lms/lms/neoffice_commerce.py
+msgid "One or two sentences under the title, for a visitor who does not know you yet."
+msgstr "Une ou deux phrases sous le titre, pour un visiteur qui ne vous connaît pas encore."

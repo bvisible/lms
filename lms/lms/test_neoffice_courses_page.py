@@ -1,6 +1,7 @@
 # //// Neoffice — added file (no upstream equivalent): the public courses page, its switch, its
 # //// menu entry and the guard of the SPA (maintenance#1860). Modelled on the careers page tests of
 # //// hrms (TestThePageAndTheMenu): one truth table, then each consequence of it.
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -82,11 +83,13 @@ class TestTheRule(CoursesPageTestCase):
 		self.assertIn("published", state)
 		self.assertIn("enabled", state)
 
-	def test_the_status_line_is_under_the_switch_and_the_videos_follow_it(self):
+	def test_the_status_line_and_the_words_of_the_page_are_under_the_switch_and_the_videos_follow_them(self):
 		fields = {f["fieldname"]: f for f in commerce.SETTINGS_FIELDS["LMS Settings"]}
 		self.assertEqual(fields["neo_page_status"]["fieldtype"], "HTML")
 		self.assertEqual(fields["neo_page_status"]["insert_after"], "neo_show_on_website")
-		self.assertEqual(fields["neo_video_section"]["insert_after"], "neo_page_status")
+		self.assertEqual(fields["neo_courses_title"]["insert_after"], "neo_page_status")
+		self.assertEqual(fields["neo_courses_intro"]["insert_after"], "neo_courses_title")
+		self.assertEqual(fields["neo_video_section"]["insert_after"], "neo_courses_intro")
 
 
 class TestTheGuardOfTheSpa(CoursesPageTestCase):
@@ -144,8 +147,8 @@ class TestThePublicPage(CoursesPageTestCase):
 	def test_the_page_lists_the_courses_when_the_site_shows_them(self):
 		with patch.object(our_courses, "showing_courses", return_value=True):
 			context = our_courses.get_context(frappe._dict())
-		self.assertIn("free_courses", context)
-		self.assertIn("paid_courses", context)
+		published = frappe.db.count("LMS Course", {"published": 1})
+		self.assertEqual(len(context.courses) + bool(context.lead), published)
 
 	def test_the_category_filter_is_read_from_the_english_parameter(self):
 		frappe.form_dict.category = "No such category"
@@ -162,6 +165,115 @@ class TestThePublicPage(CoursesPageTestCase):
 		self.assertNotIn(LEGACY, page)
 		self.assertNotIn("?categorie=", page)
 		self.assertIn(f'href="{URL}?category=', page)
+
+
+class TestThePageFitsAnyHouse(CoursesPageTestCase):
+	"""It was written for a yoga studio, in our own cream, clay and Georgia, and every site showed that (2027-01-02)."""
+
+	def source(self):
+		return (Path(our_courses.__file__).parent / "our-courses.html").read_text()
+
+	def card(self, **facts):
+		return frappe._dict(
+			{"name": "one", "title": "One", "lms_url": "/lms/courses/one", "facts": [], "offers": [], **facts}
+		)
+
+	def context(self, courses, **settings):
+		stored = frappe._dict(settings)
+		with (
+			patch.object(our_courses, "showing_courses", return_value=True),
+			patch.object(our_courses, "_courses", return_value=courses),
+			patch.object(our_courses, "base_course", return_value="base"),
+			patch.object(our_courses.frappe, "get_cached_doc", return_value=stored),
+		):
+			return our_courses.get_context(frappe._dict())
+
+	def drawn(self, courses, **context):
+		source = self.source().replace('{% extends "templates/web.html" %}', "").replace("{{ super() }}", "")
+		return frappe.render_template(source, {**self.context(courses), **context})
+
+	def test_it_says_neutral_words_or_those_of_the_house(self):
+		plain = self.context([self.card()])
+		self.assertEqual(plain.title, frappe._("Our courses"))
+		self.assertEqual(plain.page_header_title, plain.title)
+		own = self.context([self.card()], neo_courses_title="  Nos ateliers ", neo_courses_intro="Le bois.")
+		self.assertEqual((own.title, own.introduction), ("Nos ateliers", "Le bois."))
+		self.assertEqual((own.page_header_title, own.page_header_subtitle), ("Nos ateliers", "Le bois."))
+
+	def test_no_trade_no_face_and_no_ground_is_written_in_the_page(self):
+		page = self.source().split("#}", 1)[1]
+		for written in ('Yoga"', "Practise", "Filmed sessions", "Georgia", "Helvetica", "#FAF3EA", "#D68A59"):
+			self.assertNotIn(written, page)
+		for face in re.findall(r"font-family:([^;]+);", page):
+			self.assertTrue(face.strip().startswith("var(--"), face)
+		for variable in (
+			"--text-color",
+			"--surface-color",
+			"--btn-primary",
+			"--radius",
+			"--body-font",
+			"--heading-font",
+		):
+			self.assertIn(f"var({variable}", page)
+
+	def test_the_title_is_written_once(self):
+		course = self.card()
+		self.assertEqual(self.drawn([course]).count("<h1"), 1)
+		self.assertNotIn("<h1", self.drawn([course], band_prints_title=1), "the band of the site prints it")
+
+	def test_one_course_is_shown_wide_and_among_several_the_base_or_the_featured_one(self):
+		one, two, base = self.card(name="a"), self.card(name="b"), self.card(name="base")
+		featured = self.card(name="c", featured=1)
+		self.assertIs(self.context([one]).lead, one)
+		self.assertIsNone(self.context([one, two]).lead)
+		self.assertIs(self.context([one, featured]).lead, featured)
+		context = self.context([one, featured, base])
+		self.assertIs(context.lead, base)
+		self.assertEqual(context.courses, [one, featured])
+
+	def test_a_category_is_offered_only_when_a_course_carries_it(self):
+		courses = [
+			self.card(category="Wood"),
+			self.card(category="Clay"),
+			self.card(category="Wood"),
+			self.card(),
+		]
+		self.assertEqual(
+			self.context(courses).categories, [{"name": "Clay", "count": 1}, {"name": "Wood", "count": 2}]
+		)
+		frappe.form_dict.category = "Clay"
+		try:
+			self.assertIs(self.context(courses).lead, courses[1])
+		finally:
+			frappe.form_dict.pop("category", None)
+
+	def test_what_an_author_types_is_text_never_markup(self):
+		hostile = "<script>alert(1)</script>"
+		course = self.card(title=hostile, short_introduction=hostile, category=hostile, image='"><img src=x>')
+		self.assertNotIn(hostile, self.drawn([course, self.card(**course)]))
+		self.assertNotIn("<img src=x>", self.drawn([course]))
+
+	def test_the_price_is_the_one_that_will_be_paid(self):
+		offers = [
+			{"months": 3, "price": 95, "route": "/three"},
+			{"months": 12, "price": 180, "route": "/year"},
+		]
+		paid = {"paid_course": 1, "course_price": 500, "currency": "CHF"}
+
+		def dressed(found, **facts):
+			row = self.card(**facts)
+			with patch.object(our_courses, "offers_for", return_value=[dict(one) for one in found]):
+				our_courses._dress(row)
+			return row
+
+		self.assertEqual(dressed([]).price_label, frappe._("Free"))
+		several = dressed(offers, **paid)
+		self.assertIn("CHF 95.–", several.price_label)
+		self.assertEqual([one["price_label"] for one in several.offers], ["CHF 95.–", "CHF 180.–"])
+		self.assertIsNone(several.shop_url, "a single button cannot carry a choice")
+		alone = dressed(offers[1:], **paid)
+		self.assertEqual((alone.price_label, alone.shop_url, alone.offers), ("CHF 180.–", "/year", []))
+		self.assertEqual(dressed([], **paid).price_label, "CHF 500.–")
 
 
 class TestTheFormerAddress(CoursesPageTestCase):
