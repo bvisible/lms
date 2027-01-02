@@ -280,7 +280,7 @@ class TestACourseGoesThroughTheCommeraCart(FrappeTestCase):
 
     def test_the_cart_of_a_course_asks_for_no_delivery(self):
         """The shop offered three ways to have a filmed course delivered (2026-12-28)."""
-        from commera.cart_charges import get_cart_shipping_options
+        from commera.checkout.delivery import get_cart_shipping_options
 
         quotation = self.cart(attributes={"lms_offer": "1 year"}).get_quotation_preview()
         self.assertEqual(get_cart_shipping_options(quotation), {"options": [], "nothing_to_ship": True})
