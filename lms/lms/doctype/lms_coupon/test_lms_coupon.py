@@ -100,6 +100,24 @@ class IntegrationTestLMSCoupon(IntegrationTestCase):
 		self.assertEqual(discount, 0)
 		self.assertEqual(subtotal, 1000)
 
+	# //// Neoffice — the two tests below: the site has a currency of its own (ERPNext sets it), the course has another one.
+	def test_a_currency_left_blank_is_the_one_of_the_regular_price(self):
+		before = frappe.db.get_default("currency")
+		frappe.db.set_default("currency", "CHF")
+		try:
+			coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=200)
+		finally:
+			frappe.db.set_default("currency", before)
+		self.assertFalse(frappe.db.get_value("LMS Coupon", coupon.name, "currency"))
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
+		self.assertEqual((discount, subtotal), (200, 800))
+
+	def test_a_currency_chosen_for_the_coupon_is_kept(self):
+		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=200, currency="USD")
+		self.assertEqual(frappe.db.get_value("LMS Coupon", coupon.name, "currency"), "USD")
+		with self.assertRaisesRegex(frappe.ValidationError, "cannot be used with the price"):
+			apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
+
 	def test_apply_percentage_coupon(self):
 		coupon = self._make_coupon("Percentage", percentage_discount=25)
 		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
