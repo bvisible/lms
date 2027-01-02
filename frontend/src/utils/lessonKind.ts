@@ -4,7 +4,8 @@ const KIND_LABELS: Record<string, () => string> = {
 	'icon-quiz': () => __('Quiz'),
 	'icon-assignment': () => __('Assignment'),
 	'icon-code': () => __('Programming exercise'),
-	'icon-list': () => __('Reading'),
+	//// Neoffice — upstream says « Reading », a word another app of the site translates as the reading of a meter.
+	'icon-list': () => __('To read'),
 	'icon-lumi': () => __('Lesson with Lumi'),
 	'icon-roleplay': () => __('Role-play'),
 	'icon-scenario': () => __('Scenario'),

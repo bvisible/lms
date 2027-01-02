@@ -24505,3 +24505,7 @@ msgstr "Visite guidée"
 #: frontend/src/components/GuidedTour.vue
 msgid "Steps still to watch: {0}"
 msgstr "Étapes encore à regarder : {0}"
+
+#: frontend/src/utils/lessonKind.ts
+msgid "To read"
+msgstr "À lire"
