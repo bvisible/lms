@@ -3407,6 +3407,8 @@ def deny_discussion_resource(file_url: str, reason: str):
 	)
 
 
+# //// Neoffice — why it asks for no right: whoever is about to buy reads the price first, and owns nothing of the course yet.
+# permission-check: ok the title and the price of one course or batch, which a buyer reads before it is theirs
 @frappe.whitelist()
 def get_order_summary(doctype: str, docname: str, coupon: str | None = None, country: str | None = None):
 	details = get_paid_course_details(docname) if doctype == "LMS Course" else get_paid_batch_details(docname)
