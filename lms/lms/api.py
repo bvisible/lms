@@ -270,6 +270,7 @@ def _doctype_permissions():
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 # //// Neoffice — kept by the browser: the page names the version in the address (lms/www/_lms.py)
+# permission-check: ok the words of the screens, which a visitor reads too: no document is in them
 @http_cache(max_age=ONE_WEEK)
 def get_translations():
 	# The user's language, else the system's, as Desk resolves it.
