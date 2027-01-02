@@ -269,3 +269,32 @@ describe('lesson community tabs follow doctype permissions (#2538)', () => {
 		expect((wrapper!.vm as any).tabs).toEqual([])
 	})
 })
+
+//// Neoffice — upstream sends whoever manages the course to its editor, enrolled or not (see utils/ownCourse.ts).
+describe('a lesson opened by someone who manages the course', () => {
+	const moderator = { user: { is_moderator: true, username: 'team' } }
+	beforeEach(() => replaceMock.mockClear())
+
+	it('stays on the page when they take the course', async () => {
+		await openLesson(everything, {
+			...moderator,
+			membership: { name: 'M1', progress: 0, member_type: 'Student' },
+		})
+		expect(replaceMock).not.toHaveBeenCalled()
+		expect(wrapper!.find('#editor').exists()).toBe(true)
+	})
+
+	it.each([
+		['are not enrolled', null],
+		['only tried it in Student view', { name: 'M1', member_type: 'Staff' }],
+	])('opens in the editor when they %s', async (_case, membership) => {
+		await openLesson(everything, { ...moderator, membership })
+		expect(replaceMock).toHaveBeenCalledTimes(1)
+		expect(replaceMock.mock.calls[0][0]).toMatchObject({
+			name: 'CourseDetail',
+			hash: '#editor',
+			query: { editLesson: '1-1' },
+		})
+		expect(wrapper!.find('#editor').exists()).toBe(false)
+	})
+})

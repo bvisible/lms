@@ -267,6 +267,7 @@ def get_membership(course: str, member: str = None):
 				"course",
 				"purchased_certificate",
 				"certificate",
+				"member_type",  # //// Neoffice — a trial in Student view, or someone who takes the course: see ownCourse.ts
 			],
 			as_dict=True,
 		)

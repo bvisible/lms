@@ -1,5 +1,9 @@
 <template>
-	<div v-if="lesson.data" :class="{ 'flex grow flex-col': isCompact }">
+	<!-- //// Neoffice — leavesForEditor: see the watcher that sets it. -->
+	<div
+		v-if="lesson.data && !leavesForEditor"
+		:class="{ 'flex grow flex-col': isCompact }"
+	>
 		<StudentViewBar
 			v-if="isStudentView"
 			v-model="studentMode"
@@ -592,6 +596,8 @@ import {
 	secureVideoSources,
 } from '@/utils/secureVideo'
 import EditorJS from '@editorjs/editorjs'
+//// Neoffice — added file: who takes a course they manage.
+import { takesCourse } from '@/utils/ownCourse'
 import LessonContent from '@/components/LessonContent.vue'
 //// Neoffice — added: the bar that opens the quiz window from the top of the lesson.
 import LessonQuizBar from '@/components/LessonQuizBar.vue'
@@ -1777,10 +1783,16 @@ const canEditLesson = computed(() => {
 const isPreviewLocked = computed(() => Boolean(lesson.data?.no_preview))
 
 // Course editors see a lesson in the editor; the learner page is student view.
+//// Neoffice — but whoever enrolled for good in a course they manage reads it as any learner (see ownCourse.ts). Upstream leaves for the
+//// editor before the lesson has come; that tells whether they are enrolled, so we wait for it, and draw nothing of the page if they are not.
+const leavesForEditor = ref(false)
 watch(
-	canEditLesson,
-	(canEdit) => {
-		if (canEdit && !isStudentView.value) router.replace(editorRoute.value)
+	() => canEditLesson.value && Boolean(lesson.data || lesson.error),
+	(known) => {
+		if (!known || isStudentView.value || takesCourse(lesson.data?.membership))
+			return
+		leavesForEditor.value = true
+		router.replace(editorRoute.value)
 	},
 	{ immediate: true }
 )

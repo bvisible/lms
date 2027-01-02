@@ -43,17 +43,20 @@
 				@update:amount="(value) => setField('course_price', value)"
 			/>
 			<div class="space-y-2">
-				<Button variant="solid" size="md" class="w-full" disabled>
-					<template #prefix>
-						<span
-							class="size-4"
-							:class="
-								doc.paid_course ? 'lucide-credit-card' : 'lucide-book-text'
-							"
-						/>
-					</template>
-					{{ doc.paid_course ? __('Buy this course') : __('Start learning') }}
-				</Button>
+				<!-- //// Neoffice — the team can take its own course from here; upstream's greyed sample stays where it cannot. -->
+				<TakeOwnCourse :course="course">
+					<Button variant="solid" size="md" class="w-full" disabled>
+						<template #prefix>
+							<span
+								class="size-4"
+								:class="
+									doc.paid_course ? 'lucide-credit-card' : 'lucide-book-text'
+								"
+							/>
+						</template>
+						{{ doc.paid_course ? __('Buy this course') : __('Start learning') }}
+					</Button>
+				</TakeOwnCourse>
 				<p
 					v-if="doc.disable_self_learning"
 					class="text-center text-p-xs text-ink-gray-6"
@@ -89,6 +92,8 @@ import { computed, ref } from 'vue'
 import CourseThumbnailPicker from '@/components/InlineEdit/CourseThumbnailPicker.vue'
 import CourseCertificateBox from '@/components/Courses/CourseCertificateBox.vue'
 import CourseIncludes from '@/components/Courses/CourseIncludes.vue'
+//// Neoffice — added file, see above
+import TakeOwnCourse from '@/components/Courses/TakeOwnCourse.vue'
 import CourseVideoField from '@/components/Courses/CourseVideoField.vue'
 import PriceField from '@/components/InlineEdit/PriceField.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'

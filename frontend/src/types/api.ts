@@ -67,6 +67,8 @@ export interface Membership {
 	current_lesson?: string
 	purchased_certificate?: 0 | 1 | boolean
 	certificate?: string
+	//// Neoffice — « Staff » is a trial in Student view: see utils/ownCourse.ts
+	member_type?: string
 }
 
 export interface CourseDetails
