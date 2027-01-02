@@ -125,7 +125,8 @@ def _dress(row) -> None:
 	row.lms_url = f"/lms/courses/{row.name}"
 	row.shop_url = None
 	row.offers = []
-	row.price_label = _("Free")
+	# never the bare « Free » nor « from {0} »: another app of the site reads them as a free slot and a date
+	row.price_label = _("Free of charge")
 
 	if cint(row.paid_course):
 		row.price_label = _price(row.course_price, row.currency)
@@ -138,7 +139,7 @@ def _dress(row) -> None:
 			offer["price_label"] = _price(offer["price"], row.currency)
 		if len(offers) > 1:
 			row.offers = offers
-			row.price_label = _("from {0}").format(offers[0]["price_label"])
+			row.price_label = _("from {0}", context="Price of a course").format(offers[0]["price_label"])
 		elif offers:
 			row.price_label = offers[0]["price_label"]
 			row.shop_url = offers[0]["route"]

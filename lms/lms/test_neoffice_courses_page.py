@@ -216,6 +216,12 @@ class TestThePageFitsAnyHouse(CoursesPageTestCase):
 		):
 			self.assertIn(f"var({variable}", page)
 
+	def test_a_price_is_said_in_words_no_other_app_reads_its_own_way(self):
+		"""On a real site a free course was « Libre », a free slot, and a price « à partir du CHF 95 », a date."""
+		controller = Path(our_courses.__file__).read_text()
+		self.assertNotIn('_("Free")', controller)
+		self.assertNotIn('_("from {0}")', controller)
+
 	def test_the_title_is_written_once(self):
 		course = self.card()
 		self.assertEqual(self.drawn([course]).count("<h1"), 1)
@@ -266,7 +272,7 @@ class TestThePageFitsAnyHouse(CoursesPageTestCase):
 				our_courses._dress(row)
 			return row
 
-		self.assertEqual(dressed([]).price_label, frappe._("Free"))
+		self.assertEqual(dressed([]).price_label, frappe._("Free of charge"))
 		several = dressed(offers, **paid)
 		self.assertIn("CHF 95.–", several.price_label)
 		self.assertEqual([one["price_label"] for one in several.offers], ["CHF 95.–", "CHF 180.–"])

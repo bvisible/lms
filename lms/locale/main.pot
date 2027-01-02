@@ -18359,3 +18359,8 @@ msgstr ""
 #: lms/lms/neoffice_commerce.py
 msgid "One or two sentences under the title, for a visitor who does not know you yet."
 msgstr ""
+
+#: lms/www/our_courses.py
+msgctxt "Price of a course"
+msgid "from {0}"
+msgstr ""
