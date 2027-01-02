@@ -3418,14 +3418,20 @@ def get_order_summary(doctype: str, docname: str, coupon: str | None = None, cou
 		doctype, docname, details.amount, details.currency, details.enable_country_prices, country
 	)
 
+	# //// Neoffice — the summary of the payment page, with the currency and the cents: `fmt_money(…, 0, …)` said « 90 »
+	# //// for a course of CHF 89.90. See `montant_lisible`.
+	from lms.lms.neoffice_commerce import montant_lisible
+
 	details.original_amount = details.amount
-	details.original_amount_formatted = fmt_money(details.amount, 0, details.currency)
+	# //// Neoffice — with the currency and the cents, as said above
+	details.original_amount_formatted = montant_lisible(details.amount, details.currency)
 
 	adjust_amount_for_coupon(details, coupon, doctype, docname, regular_currency)
 	get_gst_details(details, country)
 
 	details.total_amount = details.amount
-	details.total_amount_formatted = fmt_money(details.amount, 0, details.currency)
+	# //// Neoffice — as the original amount, above
+	details.total_amount_formatted = montant_lisible(details.amount, details.currency)
 
 	return details
 
@@ -3480,7 +3486,10 @@ def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: 
 	)
 	details.amount = subtotal
 	details.discount_amount = discount_amount
-	details.discount_amount_formatted = fmt_money(discount_amount, 0, details.currency)
+	# //// Neoffice — as the original amount, in `get_order_summary`
+	from lms.lms.neoffice_commerce import montant_lisible
+
+	details.discount_amount_formatted = montant_lisible(discount_amount, details.currency)
 	details.coupon = coupon_name
 
 

@@ -126,6 +126,7 @@ code back (or moved it): read the merge, keep the fix.
 | `frontend/src/*.vue` | absent | `^(?!\s*//).*__\('(Free\|Correct)'\)` | 2027-01-02: these two bare words belong to other apps of the site, which read them as « Libre » (a free slot) and « Corriger » (the verb): a free course and a right answer said so. Ours are `Free of charge`, `With a price` (not `Paid`, a settled bill) and `Correct answer`. Goes when `__` keeps the words of an app apart |
 | `frontend/src/*.ts` | absent | `^(?!\s*//).*__\('(Free\|Correct)'\)` | 2027-01-02: as above |
 | `lms/lms/api.py` | present | `frappe\.delete_doc\("Course Lesson", lesson, ignore_permissions=True\)` | 2027-01-02: the author of a course who is no Moderator deletes a lesson of it, as they delete a chapter; upstream's outline offers it and its server refuses. Goes with upstream's role « LMS Instructor » |
+| `lms/lms/utils.py` | absent | `^\t+details\.(original\|total\|discount)_amount_formatted = fmt_money` | 2027-01-02: the summary of the payment page says the currency and the cents; upstream rounds to the unit, and `fmt_money` drops the currency on our sites: a course of CHF 89.90 was « 90 » where it is paid |
 | `frontend/src/pages/Programs/ProgramDetail.vue` | absent | `frappe\.client\.get_value` | 2026-12-13: the program page reads `is_member` from `get_program_details`; the generic API call on the member rows is refused for a learner (frappe v15.130) |
 
 ### Merge record — upstream v16.9.0, 2026-12-30

@@ -1,5 +1,8 @@
 import unittest
 
+# //// Neoffice — for test_the_summary_says_the_currency_and_the_cents
+from unittest.mock import patch
+
 import frappe
 
 from lms.lms import payments as payments_module
@@ -204,6 +207,22 @@ class TestPaymentLink(BaseTestUtils):
 
 		self.assertEqual(summary.currency, "INR")
 		self.assertEqual(summary.gst_applied, 90)
+
+	# //// Neoffice — added test: a site that hides the currency symbols in its lists still says what the learner pays
+	def test_the_summary_says_the_currency_and_the_cents(self):
+		# undone by the rollback of tearDown, the kept defaults with it
+		frappe.db.set_value("LMS Course", self.course.name, {"course_price": 89.9, "currency": "CHF"})
+		frappe.defaults.set_global_default("hide_currency_symbol", "Yes")
+		symbol = frappe.db.get_value("Currency", "CHF", "symbol") or "CHF"
+
+		with patch("lms.lms.utils.apply_coupon", return_value=(10, 79.9, "COUPON")):
+			summary = get_order_summary("LMS Course", self.course.name, coupon="ATELIER")
+
+		for field, amount in (("original", "89.90"), ("discount", "10.00"), ("total", "79.90")):
+			with self.subTest(field=field):
+				text = summary[f"{field}_amount_formatted"]
+				self.assertIn(amount, text)
+				self.assertIn(symbol, text)
 
 	def test_the_request_carrying_the_order_id_is_written_last(self):
 		"""The controller writes two Integration Requests per attempt: the paise
