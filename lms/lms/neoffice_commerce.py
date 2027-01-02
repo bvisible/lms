@@ -139,7 +139,8 @@ SETTINGS_FIELDS = {
             "fieldtype": "Check",
             "label": "Show the courses on the website",
             "insert_after": "neo_website_section",
-            "default": "1",
+            # the house chooses to show its courses: a course published for its own staff opens no page (2027-01-02)
+            "default": "0",
             "description": "Adds « Our courses » to the site menu and opens /our-courses. Off, the page and the menu entry disappear.",
         },
         # The status line under the switch (maintenance#1860): online or off, why a page that is
@@ -265,7 +266,6 @@ def setup_custom_fields():
     _fold_the_lms_checkout_away()
     _tell_the_truth_about_signup()
     _seed_the_singles()
-    _switch_on_where_there_are_courses()
     if frappe.db.exists("DocType", "LMS Course Offer"):
         create_custom_fields(COURSE_FIELDS, ignore_validate=True)
     _put_the_section_back_where_it_belongs()
@@ -545,32 +545,6 @@ def _put_the_video_section_after_the_page_settings():
         return
     frappe.db.set_value("Custom Field", name, "insert_after", last)
     frappe.clear_cache(doctype="LMS Settings")
-
-
-def _switch_on_where_there_are_courses():
-    """A site that already showed its courses must keep showing them.
-
-    The `default` of a Custom Field is NOT applied to a Single that already exists: `LMS Settings`
-    is old, the box arrived at zero despite `"default": "1"`, the page answered 404 and the menu
-    entry vanished on a site where the courses worked a minute earlier (measured on osiris).
-
-    So the value is set once, and only where there is something to show: a site with no published
-    course stays off, which is the right default for all the others. Once the row exists the
-    owner's choice stands, off included.
-
-    The row is looked up in the table itself: `frappe.db.exists("Singles", ...)` answers None for
-    a row that is there (`tabSingles` has no `name` column), so the owner's "off" was undone by
-    every migrate as soon as one course was published (found by the migration test,
-    maintenance#1860).
-    """
-    if frappe.db.sql(
-        "select 1 from `tabSingles` where doctype = %s and field = %s",
-        ("LMS Settings", "neo_show_on_website"),
-    ):
-        return
-    if not frappe.db.count("LMS Course", {"published": 1}):
-        return
-    frappe.db.set_single_value("LMS Settings", "neo_show_on_website", 1)
 
 
 def refuse_course_on_a_bookable_item(doc, method=None):

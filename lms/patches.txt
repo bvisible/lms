@@ -156,3 +156,5 @@ lms.patches.v2_0.move_usd_amounts_to_country_prices
 lms.patches.v2_0.unbundle_course_certificate
 lms.patches.v2_0.derive_default_evaluators
 lms.patches.v2_0.remove_ask_lumi_agent
+# //// Neoffice — the public page of the courses waits for a choice
+lms.patches.v2_0.courses_page_waits_for_a_choice

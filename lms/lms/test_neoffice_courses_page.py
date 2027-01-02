@@ -517,45 +517,35 @@ def _as_list(value):
 	return value if isinstance(value, list) else [value]
 
 
-class TestTheSwitchOfAnExistingSite(CoursesPageTestCase):
-	"""A Single that already exists does not take the `default` of a field added later (measured on osiris)."""
+class TestThePageWaitsForAChoice(CoursesPageTestCase):
+	"""A house that trains its own staff publishes a course and asked for no public page (Jérémy, 2027-01-02)."""
+
+	def switch(self):
+		return cint(frappe.db.get_single_value("LMS Settings", "neo_show_on_website", cache=False))
 
 	def forget_the_switch(self):
 		frappe.db.delete("Singles", {"doctype": "LMS Settings", "field": "neo_show_on_website"})
 
-	def test_a_site_with_a_published_course_keeps_showing_it(self):
-		self.forget_the_switch()
-		with _published(2):
-			commerce._switch_on_where_there_are_courses()
-		self.assertEqual(
-			cint(frappe.db.get_single_value("LMS Settings", "neo_show_on_website", cache=False)), 1
+	def test_the_switch_is_off_until_somebody_turns_it_on(self):
+		field = next(
+			f for f in commerce.SETTINGS_FIELDS["LMS Settings"] if f["fieldname"] == "neo_show_on_website"
 		)
+		self.assertEqual(field["default"], "0")
 
-	def test_a_site_with_no_published_course_stays_off(self):
-		self.forget_the_switch()
-		with _published(0):
-			commerce._switch_on_where_there_are_courses()
-		self.assertEqual(
-			cint(frappe.db.get_single_value("LMS Settings", "neo_show_on_website", cache=False)), 0
-		)
+	def test_an_update_never_opens_the_page_by_itself(self):
+		for forgotten in (True, False):
+			_set_switch(0)
+			if forgotten:
+				self.forget_the_switch()
+			with _published(2), patch.object(commerce, "sync_courses_menu"):
+				commerce.setup_custom_fields()
+			self.assertEqual(self.switch(), 0, f"row forgotten: {forgotten}")
 
-	def test_a_switch_the_owner_set_is_left_alone(self):
-		# saved from the form, a Single keeps a row for every field, "0" included
-		doc = frappe.get_single("LMS Settings")
-		doc.neo_show_on_website = 0
-		doc.save(ignore_permissions=True)
-		with _published(5):
-			commerce._switch_on_where_there_are_courses()
-		self.assertEqual(
-			cint(frappe.db.get_single_value("LMS Settings", "neo_show_on_website", cache=False)), 0
-		)
+	def test_once_a_site_that_shows_no_course_is_switched_off_and_one_that_does_keeps_its_page(self):
+		from lms.patches.v2_0 import courses_page_waits_for_a_choice as once
 
-	def test_the_migration_does_not_switch_the_page_back_on_each_time(self):
-		self.forget_the_switch()
-		with _published(2):
-			commerce._switch_on_where_there_are_courses()
-			_set_switch(0)  # the owner switches it off
-			commerce._switch_on_where_there_are_courses()  # the next migrate
-		self.assertEqual(
-			cint(frappe.db.get_single_value("LMS Settings", "neo_show_on_website", cache=False)), 0
-		)
+		for published, expected in ((0, 0), (3, 1)):
+			_set_switch(1)
+			with _published(published):
+				once.execute()
+			self.assertEqual(self.switch(), expected, f"{published} published")
