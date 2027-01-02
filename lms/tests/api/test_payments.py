@@ -238,6 +238,55 @@ class TestPaymentLink(BaseTestUtils):
 		self.assertEqual(self.controller.integration_requests[-1]["order_id"], "order_TEST123")
 
 
+# //// Neoffice — added class: upstream tells any signed-in account the title and the price of a draft
+class TestWhoReadsThePrice(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		key = frappe.generate_hash(length=6)
+		self.author = self._create_user(
+			f"price-author-{key}@example.com", "Ina", "Author", ["Course Creator"]
+		)
+		self.buyer = self._create_user(f"price-buyer-{key}@example.com", "Bea", "Buyer", [])
+		self.learner = self._create_user(
+			f"price-learner-{key}@example.com", "Lea", "Learner", ["LMS Student"]
+		)
+		course = self._create_course(title=f"Price Course {key}", instructor=self.author.email)
+		batch = self._create_batch(course.name, self.author.email, f"Price Batch {key}", evaluator=None)
+		self._create_enrollment(self.learner.email, course.name)
+		self._create_batch_enrollment(self.learner.email, batch.name)
+		self.sold = {"LMS Course": course.name, "LMS Batch": batch.name}
+		paid = {"LMS Course": ("paid_course", "course_price"), "LMS Batch": ("paid_batch", "amount")}
+		for doctype, name in self.sold.items():
+			sold, price = paid[doctype]
+			frappe.db.set_value(doctype, name, {sold: 1, price: 120, "currency": "CHF"})
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def _publish(self, published):
+		for doctype, name in self.sold.items():
+			frappe.db.set_value(doctype, name, "published", published)
+
+	def _price(self, user, doctype):
+		frappe.set_user(user.email)
+		try:
+			return get_order_summary(doctype, self.sold[doctype]).original_amount
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_whoever_signs_in_reads_the_price_of_what_is_published(self):
+		self._publish(1)
+		for doctype in self.sold:
+			with self.subTest(doctype=doctype):
+				self.assertEqual(self._price(self.buyer, doctype), 120)
+
+	def test_the_price_of_a_draft_is_for_its_author_and_its_learner(self):
+		self._publish(0)
+		for doctype in self.sold:
+			with self.subTest(doctype=doctype):
+				self.assertRaises(frappe.PermissionError, self._price, self.buyer, doctype)
+				self.assertEqual(self._price(self.author, doctype), 120)
+				self.assertEqual(self._price(self.learner, doctype), 120)
+
+
 class TestPaymentsModuleShape(unittest.TestCase):
 	def test_no_create_order_helper_remains(self):
 		"""`create_order` in lms.lms.payments was a stale copy of logic that has
