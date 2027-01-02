@@ -1,0 +1,1 @@
+.page-crumbs[data-v-f9e85373] :is(a,button):has(~:is(a,button)):not(:hover){color:var(--ink-gray-6)}

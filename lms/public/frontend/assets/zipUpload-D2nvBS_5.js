@@ -1,1 +1,0 @@
-import{r as e}from"./RichTextEditor-D7DX5hNU.js";var t=`/api/method/lms.lms.api.upload_zip`,n=(n,r)=>e(t,n,{},r);export{n as t};

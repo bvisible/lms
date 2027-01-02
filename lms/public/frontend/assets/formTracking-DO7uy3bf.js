@@ -1,0 +1,1 @@
+var e=null;function t(t){e=t}function n(){let t=e??`direct`;return e=null,t}var r=e=>Array.isArray(e)?e.length>0:typeof e==`string`?e.replace(/<[^>]*>/g,``).trim()!==``:!!e;function i(e){return Object.entries(e).filter(([,e])=>r(e)).map(([e])=>e)}export{t as n,n as r,i as t};

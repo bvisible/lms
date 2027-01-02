@@ -1,0 +1,1 @@
+.avatar-group{align-items:center;display:inline-flex}.avatar-group .avatar{transition:margin .1s ease-in-out}.avatar-group.overlap .avatar+.avatar{margin-inline-start:-8px}

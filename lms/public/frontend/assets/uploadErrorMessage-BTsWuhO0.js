@@ -1,0 +1,1 @@
+import{t as e}from"./useFileUpload-COPZRzWO.js";var t=t=>typeof t==`string`?t:t instanceof e?t.messages[0]||t.message:__(`Error Uploading File`);export{t};

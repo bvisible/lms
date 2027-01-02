@@ -1,0 +1,1 @@
+import{t as e}from"./dayjs-uP4vpvqd.js";function t(t){return t?__(`Enrolment closes on {0}`).format(e(t).format(`D MMM`)):``}export{t};
