@@ -77,7 +77,8 @@ export const FILTER_GROUPS: StudentFilter[][] = [
 export const PAYMENT_LABELS: Record<PaymentStatus, () => string> = {
 	Paid: () => __('Paid'),
 	Pending: () => __('Pending'),
-	Free: () => __('Free'),
+	//// Neoffice — not upstream's __('Free'), which the site reads as « Libre » (a free slot). See PriceField.vue.
+	Free: () => __('Free of charge'),
 }
 
 export const PAYMENT_THEMES: Record<PaymentStatus, BadgeProps['theme']> = {

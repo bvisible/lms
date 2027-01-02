@@ -596,7 +596,8 @@ describe('Quiz card', () => {
 
 		const feedback = wrapper.find('[data-testid="quiz-feedback"]')
 		expect(feedback.exists()).toBe(true)
-		expect(feedback.text()).toBe('Correct')
+		//// Neoffice — "Correct answer", see answerLabel in Quiz.vue.
+		expect(feedback.text()).toBe('Correct answer')
 		const firstOption = wrapper.findAll('label')[0]
 		expect(firstOption.classes()).toContain('bg-surface-green-1')
 	})

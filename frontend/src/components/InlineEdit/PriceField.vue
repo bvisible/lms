@@ -47,10 +47,12 @@ const emit = defineEmits<{
 	'update:amount': [value: number]
 }>()
 
+//// Neoffice — not upstream's __('Free') and __('Paid'): another app of the site reads the first as « Libre » (a free slot), and
+//// the second says « Payé », a bill already settled. Goes when `__` keeps the words of an app apart.
 const menu = computed(() =>
 	[
-		{ label: __('Free'), paid: false },
-		{ label: __('Paid'), paid: true },
+		{ label: __('Free of charge'), paid: false },
+		{ label: __('With a price'), paid: true },
 	].map((option) => ({
 		label: option.label,
 		icon: option.paid === props.paid ? 'lucide-check' : undefined,
@@ -59,5 +61,8 @@ const menu = computed(() =>
 )
 
 // Names the choice; the price itself is in the field below it.
-const headline = computed<string>(() => (props.paid ? __('Paid') : __('Free')))
+//// Neoffice — the two words of the menu above, not upstream's.
+const headline = computed<string>(() =>
+	props.paid ? __('With a price') : __('Free of charge')
+)
 </script>

@@ -488,7 +488,8 @@
 											v-if="showAnswers.length && quiz.data.show_answers"
 											data-testid="quiz-feedback"
 											>{{
-												choiceCorrect ? __('Correct') : __('Incorrect')
+												/* //// Neoffice — not upstream's "Correct", read here as the verb « Corriger ». */
+												choiceCorrect ? __('Correct answer') : __('Incorrect')
 											}}</span
 										>
 									</div>
@@ -509,7 +510,10 @@
 											data-testid="quiz-feedback"
 											:correct="!!showAnswers[0]"
 										>
-											{{ showAnswers[0] ? __('Correct') : __('Incorrect') }}
+											{{
+												/* //// Neoffice — as above: not "Correct" alone. */
+												showAnswers[0] ? __('Correct answer') : __('Incorrect')
+											}}
 										</FeedbackBanner>
 									</div>
 								</div>
@@ -2085,8 +2089,10 @@ const verdict = computed(() => {
 // Each question of the attempt, with how it went; folded until asked for.
 const answersOpen = ref(false)
 const answerList = computed(() => quizSubmission.data?.answers ?? [])
+//// Neoffice — here and in the two feedback lines of the template, not upstream's __('Correct'): another app of the site reads it
+//// as the verb, and a right answer said « Corriger ».
 const answerLabel = (answer: QuizAnswerResult): string => {
-	if (answer.correct === true) return __('Correct')
+	if (answer.correct === true) return __('Correct answer')
 	if (answer.correct === false) return __('Revisit')
 	return __('Not answered')
 }

@@ -108,9 +108,11 @@ const props = defineProps<{
 const showVideoDialog = ref(false)
 const { needsPaymentsApp, canSell } = usePaymentsApp()
 
+//// Neoffice — not upstream's __('Free') and __('Paid'): another app of the site reads the first as « Libre » (a free slot), and
+//// the second says « Payé », a bill already settled. Goes when `__` keeps the words of an app apart.
 const priceOptions = [
-	{ label: __('Free'), value: 'free' },
-	{ label: __('Paid'), value: 'paid' },
+	{ label: __('Free of charge'), value: 'free' },
+	{ label: __('With a price'), value: 'paid' },
 ]
 
 // The form keeps checkboxes as booleans, so the dirty check sees no change

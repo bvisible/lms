@@ -19051,8 +19051,13 @@ msgid "Check Answer"
 msgstr "Vérifier la réponse"
 
 #: frontend/src/components/CourseCardOverlay.vue
+#: frontend/src/components/InlineEdit/PriceField.vue
 msgid "Free of charge"
 msgstr "Gratuit"
+
+#: frontend/src/components/InlineEdit/PriceField.vue
+msgid "With a price"
+msgstr "Payant"
 
 #: frontend/src/components/NeoCockpitLMSSidebar.vue
 msgid "My courses"

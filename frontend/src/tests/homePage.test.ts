@@ -328,7 +328,8 @@ describe('StudentHome', () => {
 		await flushPromises()
 		const card = wrapper.findComponent(ResumeCard)
 		expect(card.props('label')).toBe('Ready when you are')
-		expect(card.props('action')).toBe('Start')
+		//// Neoffice — "Start learning", see StudentHome.vue.
+		expect(card.props('action')).toBe('Start learning')
 		expect(card.props('meta')).toBe(
 			'About 17 minutes · 5 lessons · due Friday',
 		)

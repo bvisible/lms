@@ -17,6 +17,7 @@
 			</button>
 		</header>
 
+		<!-- //// Neoffice — the button is not upstream's "Start": another app of the site reads it as the noun « Début ». See PriceField.vue. -->
 		<ResumeCard
 			v-if="next"
 			:label="next.progress ? undefined : __('Ready when you are')"
@@ -24,7 +25,7 @@
 			:kind="next.type"
 			:meta="next.progress ? next.meta : next.start_line || next.meta"
 			:progress="next.progress || undefined"
-			:action="next.progress ? __('Continue') : __('Start')"
+			:action="next.progress ? __('Continue') : __('Start learning')"
 			:route="next.route"
 			@click="
 				capture('home_resume_continued', {

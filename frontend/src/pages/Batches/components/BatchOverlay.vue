@@ -6,9 +6,10 @@
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-xl-semibold text-ink-gray-9">
 				{{
+					/* //// Neoffice — not upstream's "Free", read here as « Libre » (a free slot). See PriceField.vue. */
 					batch.data.paid_batch && batch.data.amount
 						? formatNumberIntoCurrency(batch.data.amount, batch.data.currency)
-						: __('Free')
+						: __('Free of charge')
 				}}
 			</span>
 			<Badge

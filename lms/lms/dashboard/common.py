@@ -308,7 +308,8 @@ def _newest_first(query, Enrollment):
 
 
 def _payment_labels() -> dict:
-	return {"Paid": _("Paid"), "Pending": _("Pending"), "Free": _("Free")}
+	# //// Neoffice — not upstream's _("Free"), which the site reads as « Libre » (a free slot). See PriceField.vue.
+	return {"Paid": _("Paid"), "Pending": _("Pending"), "Free": _("Free of charge")}
 
 
 def _sheet_datetime(value) -> str | None:

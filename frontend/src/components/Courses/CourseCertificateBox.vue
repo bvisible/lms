@@ -78,10 +78,12 @@ function setKind(value: Kind): void {
 		setCertificate(value !== 'none')
 }
 
+//// Neoffice — not upstream's __('Free') and __('Paid'): another app of the site reads the first as « Libre » (a free slot), and
+//// the second says « Payé », a bill already settled. Goes when `__` keeps the words of an app apart.
 const labels: Record<Kind, string> = {
 	none: __('None'),
-	free: __('Free'),
-	paid: __('Paid'),
+	free: __('Free of charge'),
+	paid: __('With a price'),
 }
 
 // A paid course already charges, so its certificate can only be free.
