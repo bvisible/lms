@@ -6,11 +6,12 @@ from bs4 import BeautifulSoup
 from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.translate import get_user_lang
-from frappe.utils import get_build_version, get_system_timezone
+from frappe.utils import get_system_timezone  # //// Neoffice — get_build_version: in texts_version
 from frappe.utils.data import escape_html
 from frappe.utils.telemetry import capture
 
 from lms.lms.api import can_see_job
+from lms.lms.neoffice_translations import texts_version  # //// Neoffice — see translations_version
 from lms.lms.permissions import can_access_course, can_author_batch
 from lms.lms.uploads import frappe_takes_upload_chunks
 from lms.lms.utils import (
@@ -80,7 +81,11 @@ def get_boot():
 def translations_url() -> str:
 	"""Where the page loads its UI translations from. Frappe's cached endpoint is newer than
 	Frappe 16, so on 16 the app's own endpoint serves them."""
-	if hasattr(frappe.translate, "get_boot_translations"):
+	# //// Neoffice — both helpers, not the first alone: `suite` puts a `get_boot_translations` of its own in Frappe 16, for its
+	# //// pages. It has no version and no cache: every page of a course loaded 12 MB of texts again, 1.4 to 1.9 s each time.
+	if hasattr(frappe.translate, "get_boot_translations") and hasattr(
+		frappe.translate, "get_translation_version"
+	):
 		return "/api/method/frappe.translate.get_boot_translations"
 	return "/api/method/lms.lms.api.get_translations"
 
@@ -89,7 +94,8 @@ def translations_version() -> str:
 	"""The key the browser caches the translations under. Frappe 16 has no translation
 	version, so the build version stands in."""
 	get_version = getattr(frappe.translate, "get_translation_version", None)
-	return get_version() if get_version else get_build_version()
+	# //// Neoffice — the build version alone does not change when a translation does: see the function.
+	return get_version() if get_version else texts_version(get_user_lang())
 
 
 def get_meta(app_path, title, favicon):

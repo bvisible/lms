@@ -40,6 +40,7 @@ from frappe.utils import (
 	now,
 	strip_html,
 )
+from frappe.utils.caching import http_cache  # //// Neoffice — see get_translations
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 from frappe.utils.response import Response
 from pypika import functions as fn
@@ -72,6 +73,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificat
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.neoffice_translations import ONE_WEEK  # //// Neoffice — see get_translations
 from lms.lms.payments import get_own_billing_address  # //// Neoffice — see validate_billing_access
 from lms.lms.people import forget_evaluator, is_grader
 from lms.lms.permissions import (
@@ -267,6 +269,8 @@ def _doctype_permissions():
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# //// Neoffice — kept by the browser: the page names the version in the address (lms/www/_lms.py)
+@http_cache(max_age=ONE_WEEK)
 def get_translations():
 	# The user's language, else the system's, as Desk resolves it.
 	return get_all_translations(get_user_lang())

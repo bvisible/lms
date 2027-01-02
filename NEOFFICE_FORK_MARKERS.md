@@ -121,6 +121,8 @@ code back (or moved it): read the merge, keep the fix.
 | `frontend/src/pages/Courses/NewCoursePage.vue` | present | `<NeoNoraCourse @open="writeWithNora"` | 2027-01-01: « Write with Nora » is offered above the page of a new course (neoffice-maintenance#4362). It stood in `NewCourseForm.vue`, which upstream 16.9 removed without a word; test: `newCoursePageNora.test.ts` |
 | `lms/lms/permissions.py` | present | `if has_active_course_access\(lesson_row\.course, user\):` | 2026-12-30: a lapsed subscription closes the lesson; upstream opens it on enrolment alone |
 | `lms/lms/doctype/lms_coupon/lms_coupon.py` | present | `^\tdef _set_defaults\(self\):` | 2027-01-02: a coupon whose currency is left blank follows the regular price, as its field says. Frappe filled it with the currency of the site (ERPNext always sets one): on a site in CHF, the coupon of a course in EUR was refused. Goes when upstream keeps it blank itself |
+| `lms/www/_lms.py` | present | `get_version\(\) if get_version else texts_version\(` | 2027-01-02: the browser keeps the texts of the pages, under a version that changes with them. Without it a page loads the dictionary of the whole site again, 12 MB on an ERP |
+| `lms/lms/doctype/lms_certificate/lms_certificate.py` | present | `attachments=\[self\._as_attachment\(\)\]` | 2027-01-02: the mail of a certificate brings the certificate; upstream's link refuses a reader who is not signed in |
 | `frontend/src/pages/Programs/ProgramDetail.vue` | absent | `frappe\.client\.get_value` | 2026-12-13: the program page reads `is_member` from `get_program_details`; the generic API call on the member rows is refused for a learner (frappe v15.130) |
 
 ### Merge record — upstream v16.9.0, 2026-12-30

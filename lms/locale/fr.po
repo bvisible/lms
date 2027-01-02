@@ -4206,7 +4206,7 @@ msgstr "Cher/Chère"
 #: lms/templates/emails/certification.html:2
 #: lms/templates/emails/live_class_reminder.html:2
 msgid "Dear "
-msgstr "Cher/Chère "
+msgstr "Bonjour "
 
 #: frontend/src/pages/Forms/EmailTemplateForm.vue:134
 msgid "Dear {{ member_name }},\\n\\nYou have been enrolled in our upcoming batch {{ batch_name }}.\\n\\nThanks,\\nFrappe Learning"
@@ -7436,6 +7436,10 @@ msgstr "La date de délivrance est obligatoire"
 #: lms/templates/certificates_section.html:11
 msgid "Issued on"
 msgstr "Délivré le"
+
+#: lms/templates/emails/certification.html:12
+msgid "It is also attached to this email as a PDF."
+msgstr "Il est également joint à ce courriel au format PDF."
 
 #: frontend/src/components/LoadError.vue:83
 msgid "It may have been deleted or renamed."

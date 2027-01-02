@@ -7469,6 +7469,10 @@ msgstr ""
 msgid "Issued on"
 msgstr ""
 
+#: lms/templates/emails/certification.html:12
+msgid "It is also attached to this email as a PDF."
+msgstr ""
+
 #: frontend/src/components/LoadError.vue:83
 msgid "It may have been deleted or renamed."
 msgstr ""

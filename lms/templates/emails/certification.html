@@ -8,9 +8,14 @@
 <br>
 <p>
     {{ _("With this certification, you can now showcase your updated skills and share your achievement with your colleagues and on LinkedIn. To access your certificate, please click on the link provided below. Make sure you are logged in to the portal.") }}
+    {#- //// Neoffice — see LMSCertificate._as_attachment -#}
+    {{ " " ~ _("It is also attached to this email as a PDF.") }}
 </p>
 <br>
-<a href="/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name={{name}}&format={{template | urlencode }}&no_letterhead=1">{{ _("Certificate Link") }}</a>
+{#- //// Neoffice — by the sign-in page, which goes straight on for whoever is signed in. Upstream gives the address of the PDF, and a
+    //// reader who is not signed in gets a refusal, then a sign-in page that has forgotten the certificate. #}
+{% set certificate_address = "/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=" ~ name ~ "&format=" ~ (template | urlencode) ~ "&no_letterhead=1" %}
+<a href="/login?redirect-to={{ certificate_address | urlencode }}">{{ _("Certificate Link") }}</a>
 <br>
 <p>
     {{ _("Once again, congratulations on this significant accomplishment.")}}

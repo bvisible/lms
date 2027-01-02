@@ -12,7 +12,11 @@ vi.mock('frappe-ui', () => ({
 		props: ['title', 'description'],
 		template: `<div class="alert">{{ title }} {{ description }}</div>`,
 	},
-	Button: { template: `<button><slot name="prefix" /><slot /></button>` },
+	//// Neoffice — the variant, for our test of the certificate at the end
+	Button: {
+		props: ['variant'],
+		template: `<button :data-variant="variant"><slot name="prefix" /><slot /></button>`,
+	},
 	Tooltip: passthrough,
 	call: vi.fn(),
 	createResource: (opts: { url: string }) =>
@@ -94,5 +98,31 @@ describe('a course without self-enrollment', () => {
 		expect(wrapper.text()).toContain(
 			'Contact the Administrator to enroll for this course'
 		)
+	})
+})
+
+//// Neoffice — the learner who has done every lesson looks for the certificate: it was a grey button under a solid « Continue ».
+describe('the certificate of a course that is done', () => {
+	const variants = (progress: number) => {
+		const wrapper = mountWith(
+			{ enable_certification: 1, membership: { progress } },
+			[{ lessons: lessons(progress === 100 ? 15 : 14, 15) }]
+		)
+		return Object.fromEntries(
+			wrapper
+				.findAll('button')
+				.map((b) => [b.text().trim(), b.attributes('data-variant')])
+		)
+	}
+
+	it('is the solid button once every lesson is done', () => {
+		expect(variants(100)).toEqual({
+			'Continue Learning': 'subtle',
+			'Get Certificate': 'solid',
+		})
+	})
+
+	it('leaves Continue the solid button until then', () => {
+		expect(variants(93.333)).toEqual({ 'Continue Learning': 'solid' })
 	})
 })

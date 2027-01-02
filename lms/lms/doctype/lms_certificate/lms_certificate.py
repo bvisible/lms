@@ -72,7 +72,21 @@ class LMSCertificate(Document):
 			content=content if custom_template else None,
 			args=args,
 			header=[subject, "green"],
+			attachments=[self._as_attachment()],  # //// Neoffice — see _as_attachment
 		)
+
+	# //// Neoffice — the certificate itself goes with the mail, made when the mail leaves. Upstream sends its address only, which
+	# //// refuses whoever reads the mail without being signed in; and a learner who comes from another instance (neoffice_enter)
+	# //// has no password on this site to sign in with. Goes when upstream attaches it.
+	def _as_attachment(self) -> dict:
+		return {
+			"print_format_attachment": 1,
+			"doctype": self.doctype,
+			"name": self.name,
+			"print_format": self.template,
+			"file_name": f"{_('Certificate')}-{self.course or self.batch_name or self.name}",
+			"lang": frappe.local.lang,
+		}
 
 	def validate_criteria(self):
 		self.validate_role_of_owner()

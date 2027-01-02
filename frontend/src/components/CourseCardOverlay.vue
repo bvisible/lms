@@ -13,13 +13,20 @@
 				{{ priceLabel }}
 			</div>
 			<div v-if="!readOnlyMode">
-				<div v-if="membership" class="space-y-2 mb-8">
+				<!-- //// Neoffice — the course is done: its certificate is what is left to do, so it takes the solid button and stands
+				//// with this one. Upstream keeps « Continue » solid and puts the certificate in grey against the facts below. -->
+				<div
+					v-if="membership"
+					class="space-y-2"
+					:class="certificateIsNext ? 'mb-2' : 'mb-8'"
+				>
 					<ProgressBar :progress="progress" :label="__('Course progress')" />
 					<div v-if="lessonCounts.total" class="text-p-sm text-ink-gray-7">
 						{{ lessonsCompletedLabel }}
 					</div>
+					<!-- //// Neoffice — see the note above -->
 					<Button
-						variant="solid"
+						:variant="certificateIsNext ? 'subtle' : 'solid'"
 						size="md"
 						class="w-full"
 						:route="{
@@ -110,12 +117,13 @@
 						{{ __('Enroll Now') }}
 					</span>
 				</Button>
+				<!-- //// Neoffice — solid, and apart from the facts below: see the note above the learner's progress -->
 				<Button
-					v-if="canGetCertificate && !preview"
+					v-if="certificateIsNext"
+					variant="solid"
+					class="w-full mb-8"
 					:loading="certificate.loading"
 					@click="fetchCertificate()"
-					variant="subtle"
-					class="w-full mt-2"
 					size="md"
 				>
 					<template #prefix>
@@ -321,6 +329,11 @@ const canGetCertificate = computed<boolean>(() => {
 			(membership?.progress ?? 0) >= 100
 	)
 })
+
+//// Neoffice — see the note above the learner's progress
+const certificateIsNext = computed<boolean>(
+	() => canGetCertificate.value && !props.preview
+)
 
 const certificate = createResource({
 	url: 'lms.lms.doctype.lms_certificate.lms_certificate.create_certificate',
