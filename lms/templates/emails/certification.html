@@ -1,5 +1,6 @@
 <p>
-    {{ _("Dear ") }} {{ member_name }},
+    {#- //// Neoffice — one sentence: « Dear » is a word that other apps translate for the whole site, « Cher/Chère » in French. -#}
+    {{ _("Hi {0},").format(member_name) | e }}
 </p>
 <br>
 <p>

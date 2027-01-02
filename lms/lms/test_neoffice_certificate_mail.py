@@ -48,8 +48,18 @@ class TestNeofficeCertificateMail(BaseTestUtils):
 		self.assertEqual(attached["print_format"], self.certificate.template)
 		self.assertTrue(attached["file_name"].endswith(self.course))
 
+	def _page(self):
+		return frappe.render_template("templates/emails/certification.html", self._mail()["args"])
+
+	def test_the_greeting_is_one_sentence_of_learning(self):
+		with patch.object(frappe.local, "lang", "fr"):
+			self.assertEqual(
+				BeautifulSoup(self._page(), "html.parser").find("p").get_text(strip=True),
+				"Bonjour Claire Berger,",
+			)
+
 	def test_the_link_goes_by_the_sign_in_page(self):
-		page = frappe.render_template("templates/emails/certification.html", self._mail()["args"])
+		page = self._page()
 		(link,) = BeautifulSoup(page, "html.parser").find_all("a")
 		address = urlsplit(link["href"])
 		self.assertEqual(address.path, "/login")
